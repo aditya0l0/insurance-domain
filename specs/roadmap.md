@@ -16,29 +16,30 @@ No phase is marked complete until **all 4 gates pass**:
 
 ## Phase Overview Map
 
-| Phase | Slice Name | Core Capability Delivered |
-| :---: | :--- | :--- |
-| **0** | Monorepo Scaffold & Local Infrastructure | Docker MySQL 8, Spring Boot 3 + Java 21, React 18 JS + Vite + Tailwind, health check |
-| **1** | Core Auth, Stateless JWT & RBAC Shells | Login, BCrypt, JWT filter, password change/recovery, role-guarded SPA shells |
-| **2** | Organization Master Data & Company Branding | Branches, Wings, TDS slabs, and configurable `company_info` (seeded) |
-| **3** | Insurance & Investment Plan Management | `plan_master` CRUD, Active/Inactive lifecycle, Admin plan console |
-| **4** | Admin User Management & Audit Foundation | `audit_logs`, Admin user creation, branch/role mapping, activate/deactivate |
-| **5** | Member & Agent Registration, Nominees & Enrollment | 27-field validated registration, auto IBO codes, nominees, policy/installment schedule, Helpdesk lookup |
-| **6** | KYC Document Storage & Policy Certificates | Filesystem KYC upload/download (`document_master`) + OpenPDF Policy Certificates |
-| **7** | Collections Ledger, Receipts & Delayed Payments | Premium collections, Temp Receipts (reprint/NIL), OpenPDF payment receipts, overdue interest tracking |
-| **8** | MLM Downlink Genealogy Tree | `agent_tree`, MySQL 8 recursive CTE queries, upline placement, interactive tree & tabular views |
-| **9** | Commission & Payout Engine (Confirm / Undo) | Group/Spill commissions, TDS deduction, `DRAFT`/`CONFIRMED`/`UNDONE` workflow, agent payout gating |
-| **10** | Vouchers, Cheques, Mailing Labels & Exports | `cheque_details`, Payout Analysis, OpenPDF vouchers/cheques/labels, Apache POI Excel/Word exports |
-| **11** | Data-Driven Ranks, Promotions & C.M.D. Awards | `rank_master`, `cmd_reward_master`, 60% RD promotion rule engine, C.M.D. eligibility dashboard |
-| **12** | Management Reporting Suite (16+ Reports) | Central Reports Dashboard: Agent/Branch/Wing/Plan/Date collections, Top Ten, Entry Audit Logs + exports |
-| **13** | Agent & Policyholder Self-Service Portals | Complete `/agent/*` and `/user/*` dashboards, self-service profile/PAN/mobile edits, personal docs & statements |
-| **14** | Public Corporate Portal, News CMS & Release Hardening | `news_events` CMS, public marketing site (`/`, `/about`, `/business-plan`, `/products`, `/legal`, `/contact`, `/news`), Nginx & final regression |
+| Phase | Slice Name | Core Capability Delivered | Status |
+| :---: | :--- | :--- | :---: |
+| **0** | Monorepo Scaffold & Local Infrastructure | Docker MySQL 8, Spring Boot 3 + Java 21, React 18 JS + Vite + Tailwind, health check | Complete |
+| **1** | Core Auth, Stateless JWT & RBAC Shells | Login, BCrypt, JWT filter, password change/recovery, role-guarded SPA shells | Pending |
+| **2** | Organization Master Data & Company Branding | Branches, Wings, TDS slabs, and configurable `company_info` (seeded) | Pending |
+| **3** | Insurance & Investment Plan Management | `plan_master` CRUD, Active/Inactive lifecycle, Admin plan console | Pending |
+| **4** | Admin User Management & Audit Foundation | `audit_logs`, Admin user creation, branch/role mapping, activate/deactivate | Pending |
+| **5** | Member & Agent Registration, Nominees & Enrollment | 27-field validated registration, auto IBO codes, nominees, policy/installment schedule, Helpdesk lookup | Pending |
+| **6** | KYC Document Storage & Policy Certificates | Filesystem KYC upload/download (`document_master`) + OpenPDF Policy Certificates | Pending |
+| **7** | Collections Ledger, Receipts & Delayed Payments | Premium collections, Temp Receipts (reprint/NIL), OpenPDF payment receipts, overdue interest tracking | Pending |
+| **8** | MLM Downlink Genealogy Tree | `agent_tree`, MySQL 8 recursive CTE queries, upline placement, interactive tree & tabular views | Pending |
+| **9** | Commission & Payout Engine (Confirm / Undo) | Group/Spill commissions, TDS deduction, `DRAFT`/`CONFIRMED`/`UNDONE` workflow, agent payout gating | Pending |
+| **10** | Vouchers, Cheques, Mailing Labels & Exports | `cheque_details`, Payout Analysis, OpenPDF vouchers/cheques/labels, Apache POI Excel/Word exports | Pending |
+| **11** | Data-Driven Ranks, Promotions & C.M.D. Awards | `rank_master`, `cmd_reward_master`, 60% RD promotion rule engine, C.M.D. eligibility dashboard | Pending |
+| **12** | Management Reporting Suite (16+ Reports) | Central Reports Dashboard: Agent/Branch/Wing/Plan/Date collections, Top Ten, Entry Audit Logs + exports | Pending |
+| **13** | Agent & Policyholder Self-Service Portals | Complete `/agent/*` and `/user/*` dashboards, self-service profile/PAN/mobile edits, personal docs & statements | Pending |
+| **14** | Public Corporate Portal, News CMS & Release Hardening | `news_events` CMS, public marketing site (`/`, `/about`, `/business-plan`, `/products`, `/legal`, `/contact`, `/news`), Nginx & final regression | Pending |
 
 ---
 
 ## Detailed Micro-Phases
 
-### Phase 0 — Monorepo Scaffold & Local Infrastructure
+### Phase 0 — Monorepo Scaffold & Local Infrastructure ✅ Complete
+- **Status:** Complete (2026-12-14) — All 4 Global Definition of Done gates verified ([specs/2026-12-14-phase-0-monorepo-scaffold/](2026-12-14-phase-0-monorepo-scaffold/)).
 - **Scope:** Bootstrap the monorepo (`backend/`, `frontend/`, `docker-compose.yml`), configure MySQL 8.x container, Spring Boot 3.x + Java 21 + Maven + Flyway (`V1__init.sql` baseline), React 18 (JS) + Vite + Tailwind CSS + Axios proxy.
 - **Vertical Output:** `GET /api/health` returning DB connectivity status, rendered on a minimal frontend status page.
 - **Verification:** `docker compose up -d mysql`, `mvn test`, `npm run build`, and live `/api/health` smoke check.

@@ -1,0 +1,79 @@
+# Insurance Domain & MLM Web Portal
+
+Monorepo for the Insurance Domain & Multi-Level Marketing (MLM) Web Portal:
+- **Backend (`backend/`)**: Spring Boot 3.x (Java 21 LTS, Maven, Flyway, Spring Data JPA)
+- **Frontend (`frontend/`)**: React 18 (JavaScript/ESM, Vite, Tailwind CSS, React Router, Axios)
+- **Database (`docker-compose.yml`)**: MySQL 8.x (InnoDB, `utf8mb4`)
+
+## Prerequisites
+
+- **Java 21 LTS JDK** with `JAVA_HOME` configured and `java` available on `PATH`
+- **Node.js 20+** (with `npm`)
+- **Docker** with Docker Compose v2+
+
+## Quickstart
+
+### 1. Environment Configuration (Optional)
+Default local development values are built into `docker-compose.yml` and `application.yml`. To customize locally, copy `.env.example` to `.env`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+### 2. Start MySQL 8 via Docker Compose
+
+```powershell
+docker compose up -d mysql
+docker compose ps
+```
+
+Wait until the `mysql` service reports `healthy`.
+
+> **Port conflict note:** If another local MySQL service already occupies port `3306`, set `MYSQL_PORT=3307` and update `SPRING_DATASOURCE_URL` to use port `3307` in `.env` (or your shell environment).
+
+### 3. Run the Spring Boot Backend
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+The API listens on `http://localhost:8080`. Flyway automatically applies migrations under `backend/src/main/resources/db/migration/` and Hibernate validates the schema (`ddl-auto=validate`).
+
+Verify health directly:
+```powershell
+Invoke-RestMethod -Uri http://localhost:8080/api/health
+```
+
+### 4. Run the React Frontend (Vite Dev Server)
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. Requests to `/api/*` are proxied to `http://localhost:8080`.
+
+## Testing & Verification
+
+### Backend Tests
+```powershell
+cd backend
+.\mvnw.cmd test
+```
+
+### Frontend Lint, Tests & Production Build
+```powershell
+cd frontend
+npm run lint
+npm test -- --run
+npm run build
+```
+
+## Project Specifications
+
+See [`specs/`](./specs/) for the project constitution and phase plans:
+- [Mission & Scope](./specs/mission.md)
+- [Tech Stack Constitution](./specs/tech-stack.md)
+- [Roadmap](./specs/roadmap.md)

@@ -1,0 +1,39 @@
+# Java / Maven
+backend/target/
+*.jar
+*.war
+*.ear
+*.class
+*.log
+hs_err_pid*
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local environment secrets
+.env
+.env.local
+.env.*.local
+
+# IDE & Editor metadata
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# Local runtime storage (KYC documents, temp files)
+storage/
