@@ -1,2 +1,7 @@
-// React Context providers (AuthContext in Phase 1, CompanyContext in Phase 2) will be exported here.
-export {};
+export {
+  AuthProvider,
+  ROLE_HOME_ROUTES,
+  defaultRouteForRole,
+  isPathAllowedForUser,
+  useAuth,
+} from './AuthContext';

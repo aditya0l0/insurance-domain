@@ -55,6 +55,32 @@ npm run dev
 
 Open `http://localhost:5173`. Requests to `/api/*` are proxied to `http://localhost:8080`.
 
+## Phase 1 Authentication & Local Dev Seed Accounts
+
+Flyway migration `V2__core_auth_tables.sql` provisions `security_question`, `user_login`, and `role_master` with deterministic **local development only** seed accounts (stored as BCrypt hashes). Rotate or disable these accounts before any non-local deployment.
+
+| Username | Role | Local Dev Password | Security Question | Dev Recovery Answer | Portal Home |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `admin` | `ROLE_ADMIN` | `Admin@123` | `Q001` (First school) | `springfield` | `/admin` |
+| `agent001` | `ROLE_AGENT` | `Agent@123` | `Q004` (Birth city) | `mumbai` | `/agent` |
+| `user001` | `ROLE_USER` | `User@123` | `Q003` (First pet) | `bruno` | `/user` |
+
+### Core Auth & Role Probe Endpoints
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | Public | Live backend and MySQL connectivity probe |
+| `GET` | `/api/auth/security-questions` | Public | Lists predefined password recovery questions (`Q001`–`Q005`) |
+| `POST` | `/api/auth/login` | Public | Authenticates an active account and issues a signed HS256 JWT |
+| `POST` | `/api/auth/recover-password` | Public | Resets password after verifying username, `questId`, and security answer |
+| `GET` | `/api/auth/me` | Authenticated | Returns live session user details and active status |
+| `POST` | `/api/auth/change-password` | Authenticated | Updates password after verifying the current password |
+| `GET` | `/api/admin/overview` | `ROLE_ADMIN` | Admin Panel (MLM Blaster) role-guarded overview |
+| `GET` | `/api/agent/overview` | `ROLE_AGENT` | Agent / IBO Portal role-guarded overview |
+| `GET` | `/api/user/overview` | `ROLE_USER` | Policyholder Portal role-guarded overview |
+
+> **JWT Configuration:** Set `APP_JWT_SECRET` (at least 256 bits / 32 bytes) and `APP_JWT_EXPIRATION_MS` (default `86400000` / 24h) via `.env` or environment variables. See `.env.example`.
+
 ## Testing & Verification
 
 ### Backend Tests

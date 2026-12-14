@@ -17,7 +17,7 @@ export default function PublicLayout({ children }) {
             </div>
           </div>
           <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-            Phase 0 Baseline
+            Phase 1 &middot; Auth &amp; RBAC
           </span>
         </div>
       </header>

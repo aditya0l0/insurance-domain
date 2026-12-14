@@ -4,8 +4,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -27,13 +29,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleValidationException(
             MethodArgumentNotValidException ex,
             HttpServletRequest request) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        ProblemDetail problem = buildProblem(
                 HttpStatus.BAD_REQUEST,
-                "Request validation failed");
-        problem.setType(URI.create("https://insurance-domain.local/errors/validation-error"));
-        problem.setTitle("Validation Error");
-        problem.setInstance(URI.create(request.getRequestURI()));
-        problem.setProperty("timestamp", Instant.now());
+                "https://insurance-domain.local/errors/validation-error",
+                "Validation Error",
+                "Request validation failed",
+                request);
 
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         for (FieldError fieldError : ex.getBindingResult().getFieldErrors()) {
@@ -41,22 +42,77 @@ public class GlobalExceptionHandler {
         }
         problem.setProperty("fieldErrors", fieldErrors);
 
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problem);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
+    @ExceptionHandler({
+            InvalidCredentialsException.class,
+            AccountInactiveException.class,
+            InvalidRecoveryAnswerException.class
+    })
+    public ResponseEntity<ProblemDetail> handleUnauthorized(
+            RuntimeException ex,
+            HttpServletRequest request) {
+        ProblemDetail problem = buildProblem(
+                HttpStatus.UNAUTHORIZED,
+                "https://insurance-domain.local/errors/unauthorized",
+                "Unauthorized",
+                ex.getMessage(),
+                request);
+
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
+    @ExceptionHandler(InvalidPasswordException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidPassword(
+            InvalidPasswordException ex,
+            HttpServletRequest request) {
+        ProblemDetail problem = buildProblem(
+                HttpStatus.BAD_REQUEST,
+                "https://insurance-domain.local/errors/invalid-password",
+                "Invalid Password",
+                ex.getMessage(),
+                request);
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> handleAccessDenied(
+            AccessDeniedException ex,
+            HttpServletRequest request) {
+        ProblemDetail problem = buildProblem(
+                HttpStatus.FORBIDDEN,
+                "https://insurance-domain.local/errors/forbidden",
+                "Forbidden",
+                "You do not have permission to access this resource",
+                request);
+
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
     }
 
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
     public ResponseEntity<ProblemDetail> handleNotFound(
             Exception ex,
             HttpServletRequest request) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        ProblemDetail problem = buildProblem(
                 HttpStatus.NOT_FOUND,
-                "The requested resource was not found");
-        problem.setType(URI.create("https://insurance-domain.local/errors/not-found"));
-        problem.setTitle("Resource Not Found");
-        problem.setInstance(URI.create(request.getRequestURI()));
-        problem.setProperty("timestamp", Instant.now());
+                "https://insurance-domain.local/errors/not-found",
+                "Resource Not Found",
+                "The requested resource was not found",
+                request);
 
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
     }
 
     @ExceptionHandler(Exception.class)
@@ -65,14 +121,29 @@ public class GlobalExceptionHandler {
             HttpServletRequest request) {
         log.error("Unhandled exception for {} {}", request.getMethod(), request.getRequestURI(), ex);
 
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+        ProblemDetail problem = buildProblem(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                "An unexpected internal server error occurred");
-        problem.setType(URI.create("https://insurance-domain.local/errors/internal-error"));
-        problem.setTitle("Internal Server Error");
+                "https://insurance-domain.local/errors/internal-error",
+                "Internal Server Error",
+                "An unexpected internal server error occurred",
+                request);
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(problem);
+    }
+
+    private ProblemDetail buildProblem(
+            HttpStatus status,
+            String typeUri,
+            String title,
+            String detail,
+            HttpServletRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setType(URI.create(typeUri));
+        problem.setTitle(title);
         problem.setInstance(URI.create(request.getRequestURI()));
         problem.setProperty("timestamp", Instant.now());
-
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(problem);
+        return problem;
     }
 }

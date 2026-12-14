@@ -3,6 +3,12 @@ package com.reallife.insurance.controller;
 import com.reallife.insurance.config.CorsConfig;
 import com.reallife.insurance.dto.HealthResponse;
 import com.reallife.insurance.exception.GlobalExceptionHandler;
+import com.reallife.insurance.security.CustomUserDetailsService;
+import com.reallife.insurance.security.JwtAuthenticationFilter;
+import com.reallife.insurance.security.JwtTokenService;
+import com.reallife.insurance.security.RestAccessDeniedHandler;
+import com.reallife.insurance.security.RestAuthenticationEntryPoint;
+import com.reallife.insurance.security.SecurityConfig;
 import com.reallife.insurance.service.HealthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +16,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -25,7 +32,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = HealthController.class)
-@Import({CorsConfig.class, GlobalExceptionHandler.class})
+@Import({
+        CorsConfig.class,
+        SecurityConfig.class,
+        JwtTokenService.class,
+        JwtAuthenticationFilter.class,
+        RestAuthenticationEntryPoint.class,
+        RestAccessDeniedHandler.class,
+        GlobalExceptionHandler.class
+})
 @ActiveProfiles("test")
 class HealthControllerTest {
 
@@ -35,8 +50,11 @@ class HealthControllerTest {
     @MockitoBean
     private HealthService healthService;
 
+    @MockitoBean
+    private CustomUserDetailsService customUserDetailsService;
+
     @Test
-    void getHealthReturnsOkWhenHealthy() throws Exception {
+    void getHealthRemainsPublicWithoutJwtWhenHealthy() throws Exception {
         Instant now = Instant.parse("2026-12-14T10:30:00Z");
         when(healthService.checkHealth())
                 .thenReturn(new HealthResponse("UP", "UP", "insurance-domain-api", now));
@@ -77,7 +95,18 @@ class HealthControllerTest {
     }
 
     @Test
-    void unknownApiRouteReturnsRfc7807NotFoundProblemDetail() throws Exception {
+    void unauthenticatedUnknownApiRouteReturnsUnauthorizedProblemDetail() throws Exception {
+        mockMvc.perform(get("/api/nonexistent"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.title").value("Unauthorized"))
+                .andExpect(jsonPath("$.instance").value("/api/nonexistent"));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMIN")
+    void authenticatedUnknownApiRouteReturnsRfc7807NotFoundProblemDetail() throws Exception {
         mockMvc.perform(get("/api/nonexistent"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))

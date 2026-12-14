@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: insurance-domain-api
+  config:
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/insurance_domain?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8}
     username: ${SPRING_DATASOURCE_USERNAME:insurance_user}
@@ -32,3 +36,6 @@ app:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}
   storage:
     kyc-dir: ${APP_STORAGE_KYC_DIR:./storage/kyc}
+  jwt:
+    secret: ${APP_JWT_SECRET:dev-only-change-me-real-life-insurance-portal-jwt-signing-key-2026-256bit}
+    expiration-ms: ${APP_JWT_EXPIRATION_MS:86400000}

@@ -19,7 +19,7 @@ No phase is marked complete until **all 4 gates pass**:
 | Phase | Slice Name | Core Capability Delivered | Status |
 | :---: | :--- | :--- | :---: |
 | **0** | Monorepo Scaffold & Local Infrastructure | Docker MySQL 8, Spring Boot 3 + Java 21, React 18 JS + Vite + Tailwind, health check | Complete |
-| **1** | Core Auth, Stateless JWT & RBAC Shells | Login, BCrypt, JWT filter, password change/recovery, role-guarded SPA shells | Pending |
+| **1** | Core Auth, Stateless JWT & RBAC Shells | Login, BCrypt, JWT filter, password change/recovery, role-guarded SPA shells | Complete |
 | **2** | Organization Master Data & Company Branding | Branches, Wings, TDS slabs, and configurable `company_info` (seeded) | Pending |
 | **3** | Insurance & Investment Plan Management | `plan_master` CRUD, Active/Inactive lifecycle, Admin plan console | Pending |
 | **4** | Admin User Management & Audit Foundation | `audit_logs`, Admin user creation, branch/role mapping, activate/deactivate | Pending |
@@ -44,7 +44,8 @@ No phase is marked complete until **all 4 gates pass**:
 - **Vertical Output:** `GET /api/health` returning DB connectivity status, rendered on a minimal frontend status page.
 - **Verification:** `docker compose up -d mysql`, `mvn test`, `npm run build`, and live `/api/health` smoke check.
 
-### Phase 1 — Core Authentication, Stateless JWT & RBAC Shells
+### Phase 1 — Core Authentication, Stateless JWT & RBAC Shells ✅ Complete
+- **Status:** Complete (2026-12-14) — All 4 Global Definition of Done gates verified ([specs/2026-12-14-phase-1-core-auth-jwt-rbac/](2026-12-14-phase-1-core-auth-jwt-rbac/)).
 - **DB Migration:** `security_question`, `user_login` (with `active` flag), `role_master`, plus seeded security questions and initial `ROLE_ADMIN` bootstrap account.
 - **Backend API:** Spring Security 6 stateless JWT filter chain, `BCryptPasswordEncoder`, `POST /api/auth/login`, `POST /api/auth/change-password`, `POST /api/auth/recover-password`, global error handler.
 - **Frontend UI:** `AuthContext`, Axios JWT/401 interceptor, `/login` screen (blocking empty submit, clearing password on `401`), and role-protected layout shells for `/admin/*`, `/agent/*`, `/user/*`.

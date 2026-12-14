@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { fetchHealth } from '../api/healthApi';
 import StatusBadge from '../components/StatusBadge';
 import PublicLayout from '../layouts/PublicLayout';
+import AuthContext, { defaultRouteForRole } from '../context/AuthContext';
 
 function formatTimestamp(isoString) {
   if (!isoString) return '—';
@@ -14,6 +16,10 @@ function formatTimestamp(isoString) {
 }
 
 export default function HealthStatusPage() {
+  const auth = useContext(AuthContext);
+  const isAuthenticated = Boolean(auth?.isAuthenticated);
+  const portalTarget = isAuthenticated ? defaultRouteForRole(auth?.user) : '/login';
+
   const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -58,14 +64,22 @@ export default function HealthStatusPage() {
               Live connectivity probe across the Spring Boot REST API and MySQL 8 database.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={loadHealth}
-            disabled={loading}
-            className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loading ? 'Checking...' : 'Re-check Status'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={portalTarget}
+              className="inline-flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
+            >
+              {isAuthenticated ? 'Go to Portal' : 'Portal Sign In'}
+            </Link>
+            <button
+              type="button"
+              onClick={loadHealth}
+              disabled={loading}
+              className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading ? 'Checking...' : 'Re-check Status'}
+            </button>
+          </div>
         </div>
 
         {loading && (
@@ -117,7 +131,10 @@ export default function HealthStatusPage() {
                 <StatusBadge status={apiStatus} />
               </div>
               <p className="mt-2 text-xs text-slate-500">
-                Service: <span className="font-mono text-slate-700">{health?.application || 'insurance-domain-api'}</span>
+                Service:{' '}
+                <span className="font-mono text-slate-700">
+                  {health?.application || 'insurance-domain-api'}
+                </span>
               </p>
             </div>
 

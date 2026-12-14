@@ -14,3 +14,6 @@ app:
     allowed-origins: http://localhost:5173
   storage:
     kyc-dir: ./storage/kyc
+  jwt:
+    secret: test-only-real-life-insurance-portal-jwt-signing-secret-key-2026-256bit
+    expiration-ms: 3600000
