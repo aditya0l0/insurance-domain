@@ -1,11 +1,30 @@
+import { Link } from 'react-router-dom';
 import PortalOverviewPanel from '../components/PortalOverviewPanel';
 
-const ADMIN_MODULES = [
+const MASTER_DATA_LINKS = [
   {
-    title: 'Master Data & Organization',
-    phase: 'Phase 2',
-    description: 'Manage branches, wings, TDS slabs, and configurable corporate branding.',
+    title: 'Branches',
+    to: '/admin/branches',
+    description: 'Create, search, update, and safely manage regional branch offices.',
   },
+  {
+    title: 'Wings',
+    to: '/admin/wings',
+    description: 'Maintain multi-branch MLM business wing mappings.',
+  },
+  {
+    title: 'TDS Slabs',
+    to: '/admin/tds',
+    description: 'Configure exact 2-decimal TDS threshold limits and rates.',
+  },
+  {
+    title: 'Company Profile',
+    to: '/admin/company',
+    description: 'Edit corporate name, monogram, contact metadata, and live branding.',
+  },
+];
+
+const ADMIN_MODULES = [
   {
     title: 'Insurance & Investment Plans',
     phase: 'Phase 3',
@@ -34,5 +53,34 @@ const ADMIN_MODULES = [
 ];
 
 export default function AdminDashboardPage() {
-  return <PortalOverviewPanel rolePath="admin" basePath="/admin" moduleCards={ADMIN_MODULES} />;
+  return (
+    <div className="space-y-6">
+      <PortalOverviewPanel rolePath="admin" basePath="/admin" moduleCards={ADMIN_MODULES} />
+
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
+          Active Master Data Modules
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {MASTER_DATA_LINKS.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="group rounded-xl border border-indigo-200 bg-white p-5 shadow-sm transition hover:border-indigo-400 hover:shadow"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-900 group-hover:text-indigo-700">
+                  {item.title}
+                </h3>
+                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                  Active
+                </span>
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-slate-600">{item.description}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
 }

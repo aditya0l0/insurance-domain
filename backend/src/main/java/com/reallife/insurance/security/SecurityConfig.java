@@ -42,7 +42,7 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/security-questions").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/security-questions", "/api/company").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/recover-password").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/agent/**").hasRole("AGENT")

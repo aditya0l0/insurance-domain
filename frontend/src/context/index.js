@@ -5,3 +5,9 @@ export {
   isPathAllowedForUser,
   useAuth,
 } from './AuthContext';
+
+export {
+  CompanyProvider,
+  DEFAULT_COMPANY_INFO,
+  useCompany,
+} from './CompanyContext';

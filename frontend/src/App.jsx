@@ -1,10 +1,12 @@
-import { AuthProvider } from './context';
+import { AuthProvider, CompanyProvider } from './context';
 import AppRouter from './routes/AppRouter';
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppRouter />
-    </AuthProvider>
+    <CompanyProvider>
+      <AuthProvider>
+        <AppRouter />
+      </AuthProvider>
+    </CompanyProvider>
   );
 }

@@ -20,7 +20,7 @@ No phase is marked complete until **all 4 gates pass**:
 | :---: | :--- | :--- | :---: |
 | **0** | Monorepo Scaffold & Local Infrastructure | Docker MySQL 8, Spring Boot 3 + Java 21, React 18 JS + Vite + Tailwind, health check | Complete |
 | **1** | Core Auth, Stateless JWT & RBAC Shells | Login, BCrypt, JWT filter, password change/recovery, role-guarded SPA shells | Complete |
-| **2** | Organization Master Data & Company Branding | Branches, Wings, TDS slabs, and configurable `company_info` (seeded) | Pending |
+| **2** | Organization Master Data & Company Branding | Branches, Wings, TDS slabs, and configurable `company_info` (seeded) | Complete |
 | **3** | Insurance & Investment Plan Management | `plan_master` CRUD, Active/Inactive lifecycle, Admin plan console | Pending |
 | **4** | Admin User Management & Audit Foundation | `audit_logs`, Admin user creation, branch/role mapping, activate/deactivate | Pending |
 | **5** | Member & Agent Registration, Nominees & Enrollment | 27-field validated registration, auto IBO codes, nominees, policy/installment schedule, Helpdesk lookup | Pending |
@@ -51,7 +51,8 @@ No phase is marked complete until **all 4 gates pass**:
 - **Frontend UI:** `AuthContext`, Axios JWT/401 interceptor, `/login` screen (blocking empty submit, clearing password on `401`), and role-protected layout shells for `/admin/*`, `/agent/*`, `/user/*`.
 - **Verification:** Auth/JWT unit & MockMvc RBAC tests (`401`/`403`/`200`), login form Vitest tests, manual login smoke test.
 
-### Phase 2 — Organization Master Data & Company Branding
+### Phase 2 — Organization Master Data & Company Branding ✅ Complete
+- **Status:** Complete (2026-12-15) — All 4 Global Definition of Done gates verified ([specs/2026-12-15-phase-2-org-master-company-branding/](2026-12-15-phase-2-org-master-company-branding/)).
 - **DB Migration:** `branch_master`, `wing_master` (surrogate `wing_id` + `UNIQUE(branch_code, wing)`), `tds_master`, `company_info` (seeded with *Real Life Creators India Limited* defaults).
 - **Backend API:** Admin CRUD endpoints for `/api/admin/branches`, `/api/admin/wings`, `/api/admin/tds`, and `GET /api/company` + `PUT /api/admin/company`.
 - **Frontend UI:** `CompanyContext` powering dynamic header/footer branding + Admin screens to manage branches, wings, TDS slabs, and company profile.

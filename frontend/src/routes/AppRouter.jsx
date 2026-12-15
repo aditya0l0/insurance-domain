@@ -11,6 +11,10 @@ import UserLayout from '../layouts/UserLayout';
 import AdminDashboardPage from '../pages/AdminDashboardPage';
 import AgentDashboardPage from '../pages/AgentDashboardPage';
 import UserDashboardPage from '../pages/UserDashboardPage';
+import AdminBranchesPage from '../pages/admin/AdminBranchesPage';
+import AdminWingsPage from '../pages/admin/AdminWingsPage';
+import AdminTdsPage from '../pages/admin/AdminTdsPage';
+import AdminCompanyPage from '../pages/admin/AdminCompanyPage';
 
 export function AppRoutes() {
   return (
@@ -25,6 +29,10 @@ export function AppRoutes() {
       <Route element={<ProtectedRoute requiredRole="ROLE_ADMIN" />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboardPage />} />
+          <Route path="branches" element={<AdminBranchesPage />} />
+          <Route path="wings" element={<AdminWingsPage />} />
+          <Route path="tds" element={<AdminTdsPage />} />
+          <Route path="company" element={<AdminCompanyPage />} />
           <Route path="change-password" element={<ChangePasswordPage />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>

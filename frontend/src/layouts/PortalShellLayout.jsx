@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useCompany } from '../context/CompanyContext';
 
 const THEME_STYLES = {
   indigo: {
@@ -26,9 +27,11 @@ export default function PortalShellLayout({
   roleBadge,
   theme = 'indigo',
   basePath,
+  navSections = [],
   upcomingSections = [],
 }) {
   const { user, logout } = useAuth();
+  const { company } = useCompany();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -54,13 +57,13 @@ export default function PortalShellLayout({
       >
         <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-4">
           <div
-            className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold text-white shadow-sm ${styles.brandBg}`}
+            className={`flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-bold text-white shadow-sm ${styles.brandBg}`}
           >
-            RL
+            {company.shortName}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-slate-900">{portalTitle}</p>
-            <p className="truncate text-xs text-slate-500">{portalSubtitle}</p>
+            <p className="truncate text-sm font-bold text-slate-900">{company.companyName}</p>
+            <p className="truncate text-xs text-slate-500">{portalTitle || portalSubtitle}</p>
           </div>
         </div>
 
@@ -83,6 +86,27 @@ export default function PortalShellLayout({
           >
             <span>Change Password</span>
           </NavLink>
+
+          {navSections.map((section) => (
+            <div key={section.title} className="pt-5">
+              <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                {section.title}
+              </p>
+              <div className="space-y-1">
+                {section.items.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    className={navLinkClass}
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    <span>{item.label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          ))}
 
           {upcomingSections.length > 0 && (
             <div className="pt-5">
@@ -163,6 +187,16 @@ export default function PortalShellLayout({
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
+
+        <footer className="border-t border-slate-200 bg-white px-4 py-3 text-xs text-slate-500 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>{company.footerText}</span>
+            <span className="text-[11px] text-slate-400">
+              {company.companyName}
+              {company.contactEmail ? ` · ${company.contactEmail}` : ''}
+            </span>
+          </div>
+        </footer>
       </div>
     </div>
   );

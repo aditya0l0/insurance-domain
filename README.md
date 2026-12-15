@@ -79,6 +79,18 @@ Flyway migration `V2__core_auth_tables.sql` provisions `security_question`, `use
 | `GET` | `/api/agent/overview` | `ROLE_AGENT` | Agent / IBO Portal role-guarded overview |
 | `GET` | `/api/user/overview` | `ROLE_USER` | Policyholder Portal role-guarded overview |
 
+### Phase 2 Master Data & Company Branding Endpoints
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/company` | Public | Active corporate branding metadata (`company_info`) |
+| `PUT` | `/api/admin/company` | `ROLE_ADMIN` | Updates singleton corporate identity & branding live |
+| `GET/POST/PUT/DELETE` | `/api/admin/branches` | `ROLE_ADMIN` | Searchable Branch Master CRUD with FK-safe `409` delete guard |
+| `GET/POST/PUT/DELETE` | `/api/admin/wings` | `ROLE_ADMIN` | Branch-scoped Wing Master CRUD (`UNIQUE(branch_code, wing)`) |
+| `GET/POST/PUT/DELETE` | `/api/admin/tds` | `ROLE_ADMIN` | TDS Slab Master CRUD with `BigDecimal` scale-2 precision |
+
+Admin UI routes: `/admin/branches`, `/admin/wings`, `/admin/tds`, `/admin/company`.
+
 > **JWT Configuration:** Set `APP_JWT_SECRET` (at least 256 bits / 32 bytes) and `APP_JWT_EXPIRATION_MS` (default `86400000` / 24h) via `.env` or environment variables. See `.env.example`.
 
 ## Testing & Verification
