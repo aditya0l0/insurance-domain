@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15
+
+- Add Phase 2 organization master data and company branding migration (`V3__org_master_and_company_info.sql`) with `branch_master`, `wing_master`, `tds_master`, `company_info`, and local dev seed data
+- Implement public `/api/company` and admin CRUD APIs (`/api/admin/branches`, `/api/admin/wings`, `/api/admin/tds`, `/api/admin/company`) with FK-safe conflict handling and global exception responses
+- Build React `CompanyContext` dynamic branding across public/portal layouts and Admin management pages for branches, wings, TDS slabs, and company profile
+- Add Phase 2 specifications, backend/frontend master data and branding test suites, and endpoint documentation in `README.md`
+
 ## 2026-12-14
 
 - Add initial project specification and roadmap constitution
