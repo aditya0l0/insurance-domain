@@ -34,10 +34,10 @@ Spring Boot 3.x REST API (Java 21 LTS, Stateless JWT, OpenPDF, Apache POI)
 | **Framework** | **Spring Boot 3.x** | Embedded Tomcat on port `8080`. |
 | **Build Tool** | **Apache Maven** | Standard `pom.xml` with Maven Wrapper (`mvnw` / `mvnw.cmd`). |
 | **Web & Validation** | **Spring Web + Jakarta Bean Validation (`@Valid`)** | Explicit request/response DTOs; never expose JPA `@Entity` classes directly in controllers. |
-| **Persistence** | **Spring Data JPA (Hibernate)** | `spring.jpa.hibernate.ddl-auto=validate` in all non-scratch profiles so Flyway is the single source of schema truth. |
+| **Persistence** | **Spring Data JPA (Hibernate)** | `spring.jpa.hibernate.ddl-auto=validate` in all non-scratch profiles so Flyway is the single source of schema truth. Application-assigned PK entities (e.g., `BranchMaster`, `TdsMaster`, `PlanMaster`) should implement `Persistable<ID>` so creates issue `INSERT` instead of `merge()`. Prefer `DATETIME(6)` (UTC) for new audit timestamps. |
 | **Database Migrations** | **Flyway** | Versioned SQL scripts in `backend/src/main/resources/db/migration/V{n}__{description}.sql`. Never edit an applied migration. |
 | **Security & Auth** | **Spring Security 6 + Stateless JWT (JJWT) + BCrypt** | `SessionCreationPolicy.STATELESS`, `BCryptPasswordEncoder` for passwords and security recovery answers, `@EnableMethodSecurity` + `@PreAuthorize`. |
-| **Financial Math** | **`java.math.BigDecimal`** | Standardized `RoundingMode.HALF_UP` and scale `2` for currency (`DECIMAL(12,2)` / `DECIMAL(10,2)`). |
+| **Financial Math** | **`java.math.BigDecimal`** | Standardized `RoundingMode.HALF_UP` and scale `2` for currency (`DECIMAL(12,2)` / `DECIMAL(10,2)`). Serialize monetary/rate `BigDecimal` DTO fields as JSON strings (`@JsonFormat(shape = JsonFormat.Shape.STRING)`) and avoid JS `Number()` coercion in React. |
 | **PDF Generation** | **OpenPDF** | Server-side generation of payment receipts, policy certificates, income vouchers, commission cheques, and batch mailing address labels. |
 | **Office Exports** | **Apache POI** | Server-side Excel (`.xlsx`) and Word (`.docx`) exports for cheque printing logs and management reports. |
 | **Testing** | **JUnit 5 + Spring Boot Test + MockMvc + Mockito** | Unit tests for financial/MLM/TDS/promotion services; MockMvc tests for RBAC, validation, and REST contracts. |
@@ -78,14 +78,15 @@ Flyway migrations will implement the 14 baseline tables from `insurance-domain.m
 - **Baseline 14:** `branch_master`, `plan_master`, `registration`, `nominee_details`, `role_master`, `user_login`, `security_question`, `wing_master`, `document_master`, `tds_master`, `certificate_details`, `agent_tree`, `payout_details`, `collection_details`.
 - **Mandatory Schema Additions & Refinements:**
   - `user_login`: add `active` (`BOOLEAN NOT NULL DEFAULT TRUE`) for Admin activate/deactivate workflows.
-  - `wing_master`: use surrogate PK `wing_id` with `UNIQUE (branch_code, wing)` so multiple branches can share wing codes (`A`, `B`, etc.).
+  - `wing_master`: use surrogate PK `wing_id` (`BIGINT`) with `UNIQUE (branch_code, wing)` so multiple branches can share wing codes (`A`, `B`, etc.); downstream tables (`agent_tree`, `collection_details`, `payout_details`) reference `wing_id BIGINT FK -> wing_master(wing_id)` instead of the non-unique `wing VARCHAR(4)` column.
   - `registration`: add `person_type` (`MEMBER`/`AGENT`), `city`, `state`, `pincode`, `occupation` to capture the full 27-field registration form.
   - `policy_enrollment` & `installment_schedule`: track `date_of_commence`, `term_of_plan`, `mode_of_installment`, `no_of_installments`, payment instrument details (Cash/Cheque/DD), maturity dates, and overdue installments for Delayed Payments reports.
-  - `payout_details`: add `gross_amount`, `tds_amount`, `payout_cycle` (`DAILY`/`WEEKLY`/`MONTHLY`), `commission_type` (`GROUP`/`SPILL`), and `status` (`DRAFT`/`CONFIRMED`/`UNDONE`).
+  - `payout_details`: reference `wing_id BIGINT FK -> wing_master(wing_id)` and add `gross_amount`, `tds_amount`, `payout_cycle` (`DAILY`/`WEEKLY`/`MONTHLY`), `commission_type` (`GROUP`/`SPILL`), and `status` (`DRAFT`/`CONFIRMED`/`UNDONE`).
+  - `tds_master` (Phase 9 extension): add structured applicability columns (e.g., PAN-status discriminator and `active` flag) so the payout engine selects slabs dynamically without hardcoding `tds_id` or parsing free-text `description`.
   - **Operational & Configuration Tables:** `company_info`, `news_events`, `temp_receipts`, `cheque_details`, `audit_logs`, `rank_master`, `cmd_reward_master`.
 - **Required Performance Indexes:**
-  - `agent_tree(parent_code)`, `agent_tree(wing)`
-  - `collection_details(c_date, plan_code, wing)` and `collection_details(user_id, c_date)`
+  - `agent_tree(parent_code)`, `agent_tree(wing_id)`
+  - `collection_details(c_date, plan_code, wing_id)` and `collection_details(user_id, c_date)`
   - `payout_details(user_id, c_date, status)`
 
 ---
@@ -126,8 +127,8 @@ insurance-domain/
 ## 5. API & Error Handling Standards
 
 - **REST Prefix:** All API routes live under `/api/**` (e.g., `/api/auth`, `/api/plans`, `/api/registrations`, `/api/collections`, `/api/receipts`, `/api/tree`, `/api/payouts`, `/api/promotions`, `/api/rewards`, `/api/reports`, `/api/admin/users`).
-- **Standardized Error Responses:** Use a global `@RestControllerAdvice` returning RFC-7807 `ProblemDetail` (or consistent `{ timestamp, status, error, message, fieldErrors }` JSON) for `400` validation errors, `401` auth failures, `403` forbidden, `404` not found, and `409` conflicts.
-- **CORS & Security:** Explicit CORS origin allowlist for the Vite dev server (`http://localhost:5173`) and configured production origin; secrets (JWT signing key, DB password) loaded via environment variables with safe local dev defaults.
+- **Standardized Error Responses:** Use a global `@RestControllerAdvice` returning RFC-7807 `ProblemDetail` (or consistent `{ timestamp, status, error, message, fieldErrors }` JSON) for `400` validation/type-mismatch/malformed-body errors, `401` auth failures, `403` forbidden, `404` not found, `405` method not allowed, `409` conflicts, and `415` unsupported media type.
+- **CORS & Security:** Explicit CORS origin allowlist for the Vite dev server (`http://localhost:5173`) and configured production origin; fail-closed fallback (`.anyRequest().denyAll()`) in `SecurityConfig`; secrets (JWT signing key, DB password) loaded via environment variables with profile-separated dev defaults (`application-dev.yml`) and fail-fast prod checks.
 
 ---
 

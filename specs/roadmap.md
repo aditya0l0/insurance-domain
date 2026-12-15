@@ -60,12 +60,12 @@ No phase is marked complete until **all 4 gates pass**:
 
 ### Phase 3 — Insurance & Investment Plan Management
 - **DB Migration:** `plan_master` (`DECIMAL` rates/amounts, `policy_period`, `status` `Active`/`Inactive`, `branch_code` FK) + sample seed plans.
-- **Backend API:** `GET /api/plans` (public active plans & admin all plans), `POST/PUT /api/plans`, `PATCH /api/plans/{planCode}/status` with `BigDecimal` validation.
-- **Frontend UI:** Admin Plan Management table, create/edit modal/form, and Active/Inactive toggle.
+- **Backend API:** `GET /api/plans` (public active plans & admin all plans), `POST/PUT /api/plans`, `PATCH /api/plans/{planCode}/status` with `BigDecimal` validation (`Persistable<String>` for assigned `plan_code` PK, string-serialized `BigDecimal` DTOs).
+- **Frontend UI:** Admin Plan Management table, create/edit modal/form, and Active/Inactive toggle (recommended to extract shared `FormField` / `AlertBanner` / accessible `ConfirmModal` primitives — see [Phase 0–2 Deep Review Backlog](2026-12-15-phase-0-2-deep-review-backlog.md)).
 - **Verification:** Precision & status transition tests, UI form validation tests, smoke test creating and toggling a plan.
 
 ### Phase 4 — Admin User Management & Audit Foundation
-- **DB Migration:** `audit_logs` table for governance and daily entry tracking.
+- **DB Migration:** `audit_logs` table for governance and daily entry tracking (standardize new audit columns on `DATETIME(6)` UTC; see [Phase 0–2 Deep Review Backlog](2026-12-15-phase-0-2-deep-review-backlog.md) for `@Version` optimistic locking, pagination, and Testcontainers MySQL 8 persistence test upgrades).
 - **Backend API:** `POST /api/admin/users`, `GET /api/admin/users`, `PATCH /api/admin/users/{id}/status`, `PUT /api/admin/users/{id}/roles` (branch mapping, role rights, activate/deactivate, audit logging).
 - **Frontend UI:** `/admin/users/create` and Admin User Directory with search/filter and active/inactive switch.
 - **Verification:** RBAC enforcement tests (non-admin rejected with `403`), deactivated user blocked at `/api/auth/login`.
@@ -83,19 +83,19 @@ No phase is marked complete until **all 4 gates pass**:
 - **Verification:** Path-traversal & MIME/size rejection tests, RBAC download isolation test, generated PDF non-empty validation.
 
 ### Phase 7 — Collections Ledger, Temporary Receipts & Delayed Payments
-- **DB Migration:** `collection_details` (with date/plan/wing indexes) and `temp_receipts`.
+- **DB Migration:** `collection_details` (referencing `wing_id BIGINT FK -> wing_master(wing_id)` with date/plan/`wing_id` indexes) and `temp_receipts`.
 - **Backend API:** Record premium/business collections (`POST /api/collections`), policy renewals, temporary receipts (`POST /api/receipts/temp`, reprint, NIL report), OpenPDF single & batch payment receipts, and overdue installment + interest calculation (`GET /api/reports/delayed-payments`).
 - **Frontend UI:** Admin Collection Entry screen, `/admin/temp-receipts`, receipt print/batch-print triggers, and `/admin/reports/delayed-payments`.
 - **Verification:** `BigDecimal` installment/overdue-interest calculation tests, NIL report edge-case tests, receipt PDF check.
 
 ### Phase 8 — MLM Downlink Genealogy Tree
-- **DB Migration:** `agent_tree` (indexed on `parent_code` and `wing`).
+- **DB Migration:** `agent_tree` (referencing `wing_id BIGINT FK -> wing_master(wing_id)`, indexed on `parent_code` and `wing_id`).
 - **Backend API:** Upline sponsor (`parent_code`) placement validation on IBO registration, MySQL 8 `WITH RECURSIVE` downlink traversal endpoints (`GET /api/tree/{associatesCode}`), wing/rank filtering, and tabular downlink export data.
 - **Frontend UI:** Interactive visual downlink tree component + filterable tabular genealogy view for Admin (organization-wide / per-agent lookup) and reusable for Agent **My Networks**.
 - **Verification:** Multi-level recursive query tests (cycle prevention, wing filtering, root vs. leaf nodes) and interactive tree render test.
 
 ### Phase 9 — Commission & Payout Engine (Group/Spill, TDS & Confirm/Undo)
-- **DB Migration:** `payout_details` (extended with `gross_amount`, `tds_amount`, `payout_cycle`, `commission_type`, `status` `DRAFT`/`CONFIRMED`/`UNDONE`, and `(user_id, c_date, status)` index).
+- **DB Migration:** `payout_details` (referencing `wing_id BIGINT FK -> wing_master(wing_id)`, extended with `gross_amount`, `tds_amount`, `payout_cycle`, `commission_type`, `status` `DRAFT`/`CONFIRMED`/`UNDONE`, and `(user_id, c_date, status)` index) + extend `tds_master` with structured applicability fields (e.g., `pan_required`/`has_pan` and `active` flag) so TDS slab selection is data-driven without hardcoding `tds_id` values.
 - **Backend API:** `@Transactional` payout batch generator (`POST /api/payouts/calculate`) supporting Daily/Weekly/Monthly Group & Spill commissions and `tds_master` slab deductions; `POST /api/payouts/{batchOrId}/confirm` and `POST /api/payouts/{batchOrId}/undo`; strict filter ensuring agents only read `CONFIRMED` payouts.
 - **Frontend UI:** Admin Payout Generation workbench with preview table, TDS breakdown, and **Confirm Payout / Undo Payout** actions with confirmation guards.
 - **Verification:** Deterministic `BigDecimal` commission & TDS slab tests, transactional Confirm/Undo rollback & visibility tests.
@@ -128,4 +128,10 @@ No phase is marked complete until **all 4 gates pass**:
 - **DB Migration:** `news_events` table + seed announcements.
 - **Backend API:** Public read endpoints (`GET /api/public/news`, `GET /api/plans`, `GET /api/company`) and Admin News & Events CRUD (`/api/admin/news`).
 - **Frontend UI:** Complete public corporate portal (`/`, `/about`, `/business-plan` with visual income/rank diagrams, `/products` live from `/api/plans`, `/legal`, `/contact`, `/news`) dynamically branded from `company_info`, plus Admin News & Events CMS.
-- **Hardening & Release Readiness:** Production Nginx reverse-proxy template, environment variable audit (no hardcoded prod secrets), full Maven + Vitest + build suite, and complete end-to-end walkthrough across Public, Admin, Agent, and Policyholder journeys.
+- **Hardening & Release Readiness:** Production Nginx reverse-proxy template, environment variable audit (no hardcoded prod secrets), close all remaining security/operational items in [Phase 0–2 Deep Review Backlog](2026-12-15-phase-0-2-deep-review-backlog.md) (profile-separated dev seeds & JWT secret, auth rate limiting/constant-time recovery/JWT invalidation, `.anyRequest().denyAll()`, graceful shutdown), full Maven + Vitest + build suite, and complete end-to-end walkthrough across Public, Admin, Agent, and Policyholder journeys.
+
+---
+
+## Tracked Technical Debt & Review Backlogs
+
+- **2026-12-15 — [Phase 0–2 Deep Review Backlog](2026-12-15-phase-0-2-deep-review-backlog.md):** Consolidates all verified findings from the 3-perspective review (Backend & Security, Frontend & API Contracts, Specs/Tests/Ops) mapped to Phases 3, 4, 9, and 14 so nothing is lost between vertical slices.
