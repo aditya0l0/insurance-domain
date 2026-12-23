@@ -35,4 +35,8 @@ public record TdsCreateRequest(
         @Size(max = 100, message = "Description must be at most 100 characters")
         String description
 ) {
+    public TdsCreateRequest {
+        tdsId = tdsId == null ? null : tdsId.trim();
+        description = description == null ? null : description.trim();
+    }
 }

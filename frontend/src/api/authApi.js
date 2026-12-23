@@ -5,8 +5,10 @@ export async function login({ username, password }) {
   return response.data;
 }
 
-export async function fetchCurrentUser() {
-  const response = await apiClient.get('/auth/me');
+export async function fetchCurrentUser(options = {}) {
+  const response = await apiClient.get('/auth/me', {
+    signal: options.signal,
+  });
   return response.data;
 }
 

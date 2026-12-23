@@ -1,9 +1,10 @@
 import apiClient from './client';
 
-export async function listBranches(search = '') {
+export async function listBranches(search = '', options = {}) {
   const trimmed = search.trim();
   const response = await apiClient.get('/admin/branches', {
     params: trimmed ? { search: trimmed } : undefined,
+    signal: options.signal,
   });
   return response.data;
 }
@@ -22,10 +23,11 @@ export async function deleteBranch(branchCode) {
   await apiClient.delete(`/admin/branches/${encodeURIComponent(branchCode)}`);
 }
 
-export async function listWings(branchCode = '') {
+export async function listWings(branchCode = '', options = {}) {
   const trimmed = branchCode.trim();
   const response = await apiClient.get('/admin/wings', {
     params: trimmed ? { branchCode: trimmed } : undefined,
+    signal: options.signal,
   });
   return response.data;
 }
@@ -44,8 +46,10 @@ export async function deleteWing(wingId) {
   await apiClient.delete(`/admin/wings/${wingId}`);
 }
 
-export async function listTdsSlabs() {
-  const response = await apiClient.get('/admin/tds');
+export async function listTdsSlabs(options = {}) {
+  const response = await apiClient.get('/admin/tds', {
+    signal: options.signal,
+  });
   return response.data;
 }
 

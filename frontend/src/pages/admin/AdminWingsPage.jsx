@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createWing,
   deleteWing,
@@ -6,6 +6,9 @@ import {
   listWings,
   updateWing,
 } from '../../api/masterDataApi';
+import AlertBanner from '../../components/ui/AlertBanner';
+import ConfirmModal from '../../components/ui/ConfirmModal';
+import FormField from '../../components/ui/FormField';
 
 function validateWingForm(form) {
   const errors = {};
@@ -39,28 +42,72 @@ export default function AdminWingsPage() {
   const [confirmDeleteWing, setConfirmDeleteWing] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadData = useCallback(async (selectedBranch = '') => {
+  const wingsAbortRef = useRef(null);
+  const wingsSeqRef = useRef(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    async function loadBranchOptions() {
+      try {
+        const branchData = await listBranches('', { signal: controller.signal });
+        if (active) {
+          setBranches(Array.isArray(branchData) ? branchData : []);
+        }
+      } catch (err) {
+        if (err?.isCanceled) return;
+        if (active) {
+          setPageError((prev) => prev || err?.message || 'Unable to load branches.');
+        }
+      }
+    }
+
+    loadBranchOptions();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
+
+  const loadWings = useCallback(async (selectedBranch = '') => {
+    if (wingsAbortRef.current) {
+      wingsAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    wingsAbortRef.current = controller;
+    const seq = ++wingsSeqRef.current;
+
     setLoading(true);
     setPageError('');
     try {
-      const [branchData, wingData] = await Promise.all([
-        listBranches(),
-        listWings(selectedBranch),
-      ]);
-      setBranches(Array.isArray(branchData) ? branchData : []);
-      setWings(Array.isArray(wingData) ? wingData : []);
+      const wingData = await listWings(selectedBranch, { signal: controller.signal });
+      if (seq === wingsSeqRef.current) {
+        setWings(Array.isArray(wingData) ? wingData : []);
+      }
     } catch (err) {
-      setPageError(err?.message || 'Unable to load wings.');
+      if (err?.isCanceled) return;
+      if (seq === wingsSeqRef.current) {
+        setPageError(err?.message || 'Unable to load wings.');
+      }
     } finally {
-      setLoading(false);
+      if (seq === wingsSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    loadData(branchFilter);
-  }, [branchFilter, loadData]);
+    loadWings(branchFilter);
+    return () => {
+      if (wingsAbortRef.current) {
+        wingsAbortRef.current.abort();
+      }
+    };
+  }, [branchFilter, loadWings]);
 
   function openCreateForm() {
+    setConfirmDeleteWing(null);
     setEditingWingId(null);
     setForm({
       branchCode: branchFilter || branches[0]?.branchCode || '',
@@ -73,6 +120,7 @@ export default function AdminWingsPage() {
   }
 
   function openEditForm(item) {
+    setConfirmDeleteWing(null);
     setEditingWingId(item.wingId);
     setForm({
       branchCode: item.branchCode,
@@ -85,10 +133,19 @@ export default function AdminWingsPage() {
   }
 
   function closeForm() {
+    if (saving) return;
     setFormOpen(false);
     setEditingWingId(null);
     setFieldErrors({});
     setFormError('');
+  }
+
+  function openDeleteModal(item) {
+    setFormOpen(false);
+    setEditingWingId(null);
+    setPageError('');
+    setSuccessMessage('');
+    setConfirmDeleteWing(item);
   }
 
   function handleFieldChange(field, value) {
@@ -103,6 +160,7 @@ export default function AdminWingsPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (saving) return;
     setFormError('');
     setSuccessMessage('');
 
@@ -131,8 +189,11 @@ export default function AdminWingsPage() {
         );
       }
 
-      closeForm();
-      await loadData(branchFilter);
+      setFormOpen(false);
+      setEditingWingId(null);
+      setFieldErrors({});
+      setFormError('');
+      await loadWings(branchFilter);
     } catch (err) {
       if (err?.fieldErrors) {
         setFieldErrors(err.fieldErrors);
@@ -144,7 +205,7 @@ export default function AdminWingsPage() {
   }
 
   async function handleConfirmDelete() {
-    if (!confirmDeleteWing) return;
+    if (!confirmDeleteWing || deleting) return;
     setDeleting(true);
     setPageError('');
     setSuccessMessage('');
@@ -154,7 +215,7 @@ export default function AdminWingsPage() {
         `Wing ${confirmDeleteWing.wing} (${confirmDeleteWing.branchCode}) deleted successfully.`
       );
       setConfirmDeleteWing(null);
-      await loadData(branchFilter);
+      await loadWings(branchFilter);
     } catch (err) {
       setPageError(err?.message || 'Unable to delete wing.');
       setConfirmDeleteWing(null);
@@ -202,23 +263,8 @@ export default function AdminWingsPage() {
           </select>
         </div>
 
-        {successMessage && (
-          <div
-            role="status"
-            className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-          >
-            {successMessage}
-          </div>
-        )}
-
-        {pageError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-          >
-            {pageError}
-          </div>
-        )}
+        <AlertBanner variant="success" message={successMessage} className="mt-4" />
+        <AlertBanner variant="error" message={pageError} className="mt-4" />
       </section>
 
       {formOpen && (
@@ -230,28 +276,18 @@ export default function AdminWingsPage() {
             <button
               type="button"
               onClick={closeForm}
-              className="text-sm font-medium text-slate-500 hover:text-slate-700"
+              disabled={saving}
+              className="text-sm font-medium text-slate-500 hover:text-slate-700 disabled:opacity-50"
             >
               Cancel
             </button>
           </div>
 
-          {formError && (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-            >
-              {formError}
-            </div>
-          )}
+          <AlertBanner variant="error" message={formError} className="mb-4" />
 
           <form onSubmit={handleSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="wing-branchCode" className="block text-sm font-medium text-slate-700">
-                Branch
-              </label>
+            <FormField id="wing-branchCode" label="Branch" required error={fieldErrors.branchCode}>
               <select
-                id="wing-branchCode"
                 value={form.branchCode}
                 onChange={(e) => handleFieldChange('branchCode', e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
@@ -263,17 +299,15 @@ export default function AdminWingsPage() {
                   </option>
                 ))}
               </select>
-              {fieldErrors.branchCode && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.branchCode}</p>
-              )}
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="wing-code" className="block text-sm font-medium text-slate-700">
-                Wing Code (1–4 characters)
-              </label>
+            <FormField
+              id="wing-code"
+              label="Wing Code (1–4 characters)"
+              required
+              error={fieldErrors.wing}
+            >
               <input
-                id="wing-code"
                 type="text"
                 value={form.wing}
                 onChange={(e) => handleFieldChange('wing', e.target.value)}
@@ -281,14 +315,14 @@ export default function AdminWingsPage() {
                 maxLength={4}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.wing && <p className="mt-1 text-xs text-rose-600">{fieldErrors.wing}</p>}
-            </div>
+            </FormField>
 
             <div className="flex items-center justify-end gap-2 sm:col-span-2">
               <button
                 type="button"
                 onClick={closeForm}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                disabled={saving}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -304,61 +338,48 @@ export default function AdminWingsPage() {
         </section>
       )}
 
-      {confirmDeleteWing && (
-        <section
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirm wing deletion"
-          className="rounded-2xl border border-rose-200 bg-rose-50/70 p-5 shadow-sm"
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-rose-900">
-                Delete Wing {confirmDeleteWing.wing} on {confirmDeleteWing.branchCode}?
-              </h2>
-              <p className="mt-1 text-xs text-rose-700">
-                This action permanently removes the wing mapping if it is unused.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteWing(null)}
-                disabled={deleting}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                disabled={deleting}
-                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
-              >
-                {deleting ? 'Deleting...' : 'Confirm Delete'}
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
+      <ConfirmModal
+        open={Boolean(confirmDeleteWing)}
+        title={
+          confirmDeleteWing
+            ? `Delete Wing ${confirmDeleteWing.wing} on ${confirmDeleteWing.branchCode}?`
+            : 'Delete Wing?'
+        }
+        description="This action permanently removes the wing mapping if it is unused."
+        confirmLabel="Confirm Delete"
+        busyLabel="Deleting..."
+        busy={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDeleteWing(null)}
+      />
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
             <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-4 py-3">Wing ID</th>
-                <th className="px-4 py-3">Branch Code</th>
-                <th className="px-4 py-3">Branch Name</th>
-                <th className="px-4 py-3">Wing</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th scope="col" className="px-4 py-3">
+                  Wing ID
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Branch Code
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Branch Name
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Wing
+                </th>
+                <th scope="col" className="px-4 py-3 text-right">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 bg-white">
               {loading ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-sm text-slate-500">
-                    Loading wings...
+                    <span role="status">Loading wings...</span>
                   </td>
                 </tr>
               ) : wings.length === 0 ? (
@@ -387,17 +408,15 @@ export default function AdminWingsPage() {
                         <button
                           type="button"
                           onClick={() => openEditForm(item)}
+                          aria-label={`Edit wing ${item.wing} on ${item.branchCode}`}
                           className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
                           Edit
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setPageError('');
-                            setSuccessMessage('');
-                            setConfirmDeleteWing(item);
-                          }}
+                          onClick={() => openDeleteModal(item)}
+                          aria-label={`Delete wing ${item.wing} on ${item.branchCode}`}
                           className="rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
                         >
                           Delete

@@ -14,7 +14,21 @@ export default function LoginPage() {
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  if (!isLoading && isAuthenticated) {
+  if (isLoading) {
+    return (
+      <PublicLayout>
+        <section
+          role="status"
+          aria-live="polite"
+          className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600 shadow-sm"
+        >
+          Verifying session...
+        </section>
+      </PublicLayout>
+    );
+  }
+
+  if (isAuthenticated) {
     return <Navigate to={defaultRouteForRole(user)} replace />;
   }
 

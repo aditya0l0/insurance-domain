@@ -50,7 +50,7 @@ public class WingService {
         BranchMaster branch = branchMasterRepository.findById(normalizedBranchCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Branch '" + normalizedBranchCode + "' not found"));
 
-        if (wingMasterRepository.existsByBranchBranchCodeAndWingIgnoreCase(normalizedBranchCode, normalizedWing)) {
+        if (wingMasterRepository.existsByBranchBranchCodeAndWing(normalizedBranchCode, normalizedWing)) {
             throw new ResourceConflictException(
                     "Wing '" + normalizedWing + "' already exists for branch '" + normalizedBranchCode + "'");
         }
@@ -70,7 +70,7 @@ public class WingService {
         BranchMaster branch = branchMasterRepository.findById(normalizedBranchCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Branch '" + normalizedBranchCode + "' not found"));
 
-        if (wingMasterRepository.existsByBranchBranchCodeAndWingIgnoreCaseAndWingIdNot(
+        if (wingMasterRepository.existsByBranchBranchCodeAndWingAndWingIdNot(
                 normalizedBranchCode, normalizedWing, wingId)) {
             throw new ResourceConflictException(
                     "Wing '" + normalizedWing + "' already exists for branch '" + normalizedBranchCode + "'");

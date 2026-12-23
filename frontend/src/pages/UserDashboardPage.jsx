@@ -3,7 +3,7 @@ import PortalOverviewPanel from '../components/PortalOverviewPanel';
 const USER_MODULES = [
   {
     title: 'My Policies & Installments',
-    phase: 'Phase 12',
+    phase: 'Phase 13',
     description: 'Check policy commencement dates, maturity amounts, and upcoming installment status.',
   },
   {
@@ -13,7 +13,7 @@ const USER_MODULES = [
   },
   {
     title: 'Profile & Active Plans',
-    phase: 'Phase 3 & 12',
+    phase: 'Phase 13',
     description: 'Manage your policyholder contact profile and explore available savings plans.',
   },
 ];

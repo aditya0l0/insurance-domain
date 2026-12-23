@@ -3,20 +3,27 @@ package com.reallife.insurance.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
 @Table(name = "branch_master")
-public class BranchMaster {
+public class BranchMaster implements Persistable<String> {
 
     @Id
     @Column(name = "branch_code", length = 10, nullable = false)
     private String branchCode;
+
+    @Transient
+    private boolean isNew = true;
 
     @Column(name = "branch_name", length = 60, nullable = false)
     private String branchName;
@@ -69,6 +76,22 @@ public class BranchMaster {
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = Instant.now();
+    }
+
+    @PostLoad
+    @PostPersist
+    protected void markNotNew() {
+        this.isNew = false;
+    }
+
+    @Override
+    public String getId() {
+        return branchCode;
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
     }
 
     public String getBranchCode() {

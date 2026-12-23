@@ -30,7 +30,21 @@ public record BranchCreateRequest(
 
         @NotBlank(message = "Contact number is required")
         @Size(min = 7, max = 15, message = "Contact number must be between 7 and 15 characters")
-        @Pattern(regexp = "^[0-9+\\-()\\s]{7,15}$", message = "Contact number contains invalid characters")
+        @Pattern(
+                regexp = "^(?=(?:.*\\d){7,})[0-9+\\-()\\s]{7,15}$",
+                message = "Contact number must contain at least 7 digits and only valid phone characters"
+        )
         String contact
 ) {
+    public BranchCreateRequest {
+        branchCode = trimOrNull(branchCode);
+        branchName = trimOrNull(branchName);
+        address = trimOrNull(address);
+        city = trimOrNull(city);
+        contact = trimOrNull(contact);
+    }
+
+    private static String trimOrNull(String value) {
+        return value == null ? null : value.trim();
+    }
 }

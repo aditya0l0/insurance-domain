@@ -13,9 +13,9 @@ public interface BranchMasterRepository extends JpaRepository<BranchMaster, Stri
 
     @Query("""
             SELECT b FROM BranchMaster b
-            WHERE LOWER(b.branchCode) LIKE LOWER(CONCAT('%', :query, '%'))
-               OR LOWER(b.branchName) LIKE LOWER(CONCAT('%', :query, '%'))
-               OR LOWER(b.city) LIKE LOWER(CONCAT('%', :query, '%'))
+            WHERE LOWER(b.branchCode) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\'
+               OR LOWER(b.branchName) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\'
+               OR LOWER(b.city) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '\\'
             ORDER BY b.branchCode ASC
             """)
     List<BranchMaster> searchByCodeNameOrCity(@Param("query") String query);

@@ -13,12 +13,12 @@ const AGENT_MODULES = [
   },
   {
     title: 'Targets, Ranks & C.M.D. Awards',
-    phase: 'Phase 10',
+    phase: 'Phase 11',
     description: 'Track rank promotion quotas, 60% RD qualification progress, and award milestones.',
   },
   {
     title: 'IBO Profile & Active Plans',
-    phase: 'Phase 11',
+    phase: 'Phase 13',
     description: 'Update contact/PAN details and reference active insurance and investment plans.',
   },
 ];

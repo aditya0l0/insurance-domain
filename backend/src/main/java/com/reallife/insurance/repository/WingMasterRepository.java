@@ -20,7 +20,7 @@ public interface WingMasterRepository extends JpaRepository<WingMaster, Long> {
 
     boolean existsByBranchBranchCode(String branchCode);
 
-    boolean existsByBranchBranchCodeAndWingIgnoreCase(String branchCode, String wing);
+    boolean existsByBranchBranchCodeAndWing(String branchCode, String wing);
 
-    boolean existsByBranchBranchCodeAndWingIgnoreCaseAndWingIdNot(String branchCode, String wing, Long wingId);
+    boolean existsByBranchBranchCodeAndWingAndWingIdNot(String branchCode, String wing, Long wingId);
 }

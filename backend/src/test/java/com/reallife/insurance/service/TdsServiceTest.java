@@ -47,7 +47,12 @@ class TdsServiceTest {
         );
 
         when(tdsMasterRepository.existsById("TDS003")).thenReturn(false);
-        when(tdsMasterRepository.saveAndFlush(any(TdsMaster.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(tdsMasterRepository.saveAndFlush(any(TdsMaster.class))).thenAnswer(inv -> {
+            TdsMaster saved = inv.getArgument(0);
+            assertThat(saved.isNew()).isTrue();
+            assertThat(saved.getId()).isEqualTo("TDS003");
+            return saved;
+        });
 
         TdsResponse created = tdsService.createTdsSlab(request);
         assertThat(created.tdsId()).isEqualTo("TDS003");

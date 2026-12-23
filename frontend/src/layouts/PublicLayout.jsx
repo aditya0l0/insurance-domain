@@ -8,7 +8,7 @@ export default function PublicLayout({ children }) {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 min-w-9 items-center justify-center rounded-lg bg-indigo-600 px-2 text-sm font-bold text-white shadow-sm">
+            <div className="flex h-9 min-w-9 shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-indigo-600 px-2 text-sm font-bold text-white shadow-sm">
               {company.shortName}
             </div>
             <div>

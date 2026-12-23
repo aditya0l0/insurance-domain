@@ -7,6 +7,7 @@ import com.reallife.insurance.entity.BranchMaster;
 import com.reallife.insurance.exception.ResourceConflictException;
 import com.reallife.insurance.exception.ResourceNotFoundException;
 import com.reallife.insurance.repository.BranchMasterRepository;
+import com.reallife.insurance.repository.PlanMasterRepository;
 import com.reallife.insurance.repository.WingMasterRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,28 +35,35 @@ class BranchServiceTest {
     @Mock
     private WingMasterRepository wingMasterRepository;
 
+    @Mock
+    private PlanMasterRepository planMasterRepository;
+
     private BranchService branchService;
 
     @BeforeEach
     void setUp() {
-        branchService = new BranchService(branchMasterRepository, wingMasterRepository);
+        branchService = new BranchService(branchMasterRepository, wingMasterRepository, planMasterRepository);
     }
 
     @Test
-    void listBranchesUsesOrderedListOrSearchHelper() {
+    void listBranchesUsesOrderedListOrEscapedSearchHelper() {
         BranchMaster ho = new BranchMaster("HO001", "Head Office - Mumbai", LocalDate.of(2024, 4, 1),
                 "Nariman Point", "Mumbai", "02240012200");
         when(branchMasterRepository.findAllByOrderByBranchCodeAsc()).thenReturn(List.of(ho));
         when(branchMasterRepository.searchByCodeNameOrCity("Mumbai")).thenReturn(List.of(ho));
+        when(branchMasterRepository.searchByCodeNameOrCity("100\\%\\_\\\\test")).thenReturn(List.of());
 
         assertThat(branchService.listBranches(null)).hasSize(1);
         assertThat(branchService.listBranches("  Mumbai  ")).hasSize(1);
+        assertThat(branchService.listBranches("100%_\\test")).isEmpty();
+
         verify(branchMasterRepository).findAllByOrderByBranchCodeAsc();
         verify(branchMasterRepository).searchByCodeNameOrCity("Mumbai");
+        verify(branchMasterRepository).searchByCodeNameOrCity("100\\%\\_\\\\test");
     }
 
     @Test
-    void createBranchNormalizesCodeAndRejectsDuplicate() {
+    void createBranchNormalizesCodeImplementsPersistableAndRejectsDuplicate() {
         BranchCreateRequest request = new BranchCreateRequest(
                 " br002 ",
                 " Nagpur Branch ",
@@ -65,8 +73,16 @@ class BranchServiceTest {
                 " 07122554400 "
         );
 
+        assertThat(request.branchCode()).isEqualTo("br002");
+        assertThat(request.branchName()).isEqualTo("Nagpur Branch");
+
         when(branchMasterRepository.existsById("BR002")).thenReturn(false);
-        when(branchMasterRepository.saveAndFlush(any(BranchMaster.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(branchMasterRepository.saveAndFlush(any(BranchMaster.class))).thenAnswer(inv -> {
+            BranchMaster saved = inv.getArgument(0);
+            assertThat(saved.isNew()).isTrue();
+            assertThat(saved.getId()).isEqualTo("BR002");
+            return saved;
+        });
 
         BranchResponse response = branchService.createBranch(request);
         assertThat(response.branchCode()).isEqualTo("BR002");
@@ -104,7 +120,7 @@ class BranchServiceTest {
     }
 
     @Test
-    void deleteBranchRejectsWhenWingsExistAndSucceedsWhenUnreferenced() {
+    void deleteBranchRejectsWhenWingsOrPlansExistAndSucceedsWhenUnreferenced() {
         BranchMaster ho = new BranchMaster("HO001", "Head Office", LocalDate.of(2024, 4, 1),
                 "Nariman Point", "Mumbai", "02240012200");
         when(branchMasterRepository.findById("HO001")).thenReturn(Optional.of(ho));
@@ -116,6 +132,14 @@ class BranchServiceTest {
         verify(branchMasterRepository, never()).delete(any());
 
         when(wingMasterRepository.existsByBranchBranchCode("HO001")).thenReturn(false);
+        when(planMasterRepository.existsByBranchBranchCode("HO001")).thenReturn(true);
+
+        assertThatThrownBy(() -> branchService.deleteBranch("HO001"))
+                .isInstanceOf(ResourceConflictException.class)
+                .hasMessageContaining("plans");
+        verify(branchMasterRepository, never()).delete(any());
+
+        when(planMasterRepository.existsByBranchBranchCode("HO001")).thenReturn(false);
         branchService.deleteBranch("HO001");
         verify(branchMasterRepository).delete(ho);
         verify(branchMasterRepository).flush();

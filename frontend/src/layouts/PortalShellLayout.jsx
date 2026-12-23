@@ -23,7 +23,6 @@ const THEME_STYLES = {
 
 export default function PortalShellLayout({
   portalTitle,
-  portalSubtitle,
   roleBadge,
   theme = 'indigo',
   basePath,
@@ -57,13 +56,13 @@ export default function PortalShellLayout({
       >
         <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-4">
           <div
-            className={`flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-bold text-white shadow-sm ${styles.brandBg}`}
+            className={`flex h-9 min-w-9 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-2 text-sm font-bold text-white shadow-sm ${styles.brandBg}`}
           >
             {company.shortName}
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-slate-900">{company.companyName}</p>
-            <p className="truncate text-xs text-slate-500">{portalTitle || portalSubtitle}</p>
+            <p className="truncate text-xs text-slate-500">{portalTitle}</p>
           </div>
         </div>
 

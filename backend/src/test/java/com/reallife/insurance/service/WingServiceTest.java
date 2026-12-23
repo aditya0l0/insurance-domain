@@ -51,8 +51,8 @@ class WingServiceTest {
     void createWingAllowsSameWingCodeAcrossDifferentBranches() {
         when(branchMasterRepository.findById("HO001")).thenReturn(Optional.of(hoBranch));
         when(branchMasterRepository.findById("BR001")).thenReturn(Optional.of(brBranch));
-        when(wingMasterRepository.existsByBranchBranchCodeAndWingIgnoreCase("HO001", "A")).thenReturn(false);
-        when(wingMasterRepository.existsByBranchBranchCodeAndWingIgnoreCase("BR001", "A")).thenReturn(false);
+        when(wingMasterRepository.existsByBranchBranchCodeAndWing("HO001", "A")).thenReturn(false);
+        when(wingMasterRepository.existsByBranchBranchCodeAndWing("BR001", "A")).thenReturn(false);
         when(wingMasterRepository.saveAndFlush(any(WingMaster.class))).thenAnswer(inv -> {
             WingMaster wing = inv.getArgument(0);
             ReflectionTestUtils.setField(wing, "wingId", wing.getBranch().getBranchCode().equals("HO001") ? 1L : 2L);
@@ -75,7 +75,7 @@ class WingServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class);
 
         when(branchMasterRepository.findById("HO001")).thenReturn(Optional.of(hoBranch));
-        when(wingMasterRepository.existsByBranchBranchCodeAndWingIgnoreCase("HO001", "A")).thenReturn(true);
+        when(wingMasterRepository.existsByBranchBranchCodeAndWing("HO001", "A")).thenReturn(true);
         assertThatThrownBy(() -> wingService.createWing(new WingRequest("HO001", "a")))
                 .isInstanceOf(ResourceConflictException.class);
     }
@@ -87,7 +87,7 @@ class WingServiceTest {
 
         when(wingMasterRepository.findWithBranchByWingId(10L)).thenReturn(Optional.of(existing));
         when(branchMasterRepository.findById("BR001")).thenReturn(Optional.of(brBranch));
-        when(wingMasterRepository.existsByBranchBranchCodeAndWingIgnoreCaseAndWingIdNot("BR001", "C", 10L))
+        when(wingMasterRepository.existsByBranchBranchCodeAndWingAndWingIdNot("BR001", "C", 10L))
                 .thenReturn(false);
         when(wingMasterRepository.saveAndFlush(any(WingMaster.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -95,7 +95,7 @@ class WingServiceTest {
         assertThat(updated.branchCode()).isEqualTo("BR001");
         assertThat(updated.wing()).isEqualTo("C");
 
-        when(wingMasterRepository.existsByBranchBranchCodeAndWingIgnoreCaseAndWingIdNot("BR001", "B", 10L))
+        when(wingMasterRepository.existsByBranchBranchCodeAndWingAndWingIdNot("BR001", "B", 10L))
                 .thenReturn(true);
         assertThatThrownBy(() -> wingService.updateWing(10L, new WingRequest("BR001", "B")))
                 .isInstanceOf(ResourceConflictException.class);

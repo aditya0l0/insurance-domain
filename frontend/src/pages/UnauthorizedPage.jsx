@@ -1,10 +1,16 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import PublicLayout from '../layouts/PublicLayout';
 import { defaultRouteForRole, useAuth } from '../context/AuthContext';
 
 export default function UnauthorizedPage() {
   const { isAuthenticated, user, logout } = useAuth();
+  const navigate = useNavigate();
   const homeRoute = defaultRouteForRole(user);
+
+  function handleSignOut() {
+    logout();
+    navigate('/login', { replace: true });
+  }
 
   return (
     <PublicLayout>
@@ -32,7 +38,7 @@ export default function UnauthorizedPage() {
               </Link>
               <button
                 type="button"
-                onClick={logout}
+                onClick={handleSignOut}
                 className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               >
                 Sign Out

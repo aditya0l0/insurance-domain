@@ -21,7 +21,7 @@ No phase is marked complete until **all 4 gates pass**:
 | **0** | Monorepo Scaffold & Local Infrastructure | Docker MySQL 8, Spring Boot 3 + Java 21, React 18 JS + Vite + Tailwind, health check | Complete |
 | **1** | Core Auth, Stateless JWT & RBAC Shells | Login, BCrypt, JWT filter, password change/recovery, role-guarded SPA shells | Complete |
 | **2** | Organization Master Data & Company Branding | Branches, Wings, TDS slabs, and configurable `company_info` (seeded) | Complete |
-| **3** | Insurance & Investment Plan Management | `plan_master` CRUD, Active/Inactive lifecycle, Admin plan console | Pending |
+| **3** | Insurance & Investment Plan Management | `plan_master` CRUD, Active/Inactive lifecycle, Admin plan console | Complete |
 | **4** | Admin User Management & Audit Foundation | `audit_logs`, Admin user creation, branch/role mapping, activate/deactivate | Pending |
 | **5** | Member & Agent Registration, Nominees & Enrollment | 27-field validated registration, auto IBO codes, nominees, policy/installment schedule, Helpdesk lookup | Pending |
 | **6** | KYC Document Storage & Policy Certificates | Filesystem KYC upload/download (`document_master`) + OpenPDF Policy Certificates | Pending |
@@ -58,7 +58,8 @@ No phase is marked complete until **all 4 gates pass**:
 - **Frontend UI:** `CompanyContext` powering dynamic header/footer branding + Admin screens to manage branches, wings, TDS slabs, and company profile.
 - **Verification:** CRUD + validation tests, Tailwind layout render check, seeded branch/wing/TDS verification.
 
-### Phase 3 — Insurance & Investment Plan Management
+### Phase 3 — Insurance & Investment Plan Management ✅ Complete
+- **Status:** Complete (2026-12-23) — All 4 Global Definition of Done gates verified ([specs/2026-12-23-phase-3-insurance-plan-management/](2026-12-23-phase-3-insurance-plan-management/)).
 - **DB Migration:** `plan_master` (`DECIMAL` rates/amounts, `policy_period`, `status` `Active`/`Inactive`, `branch_code` FK) + sample seed plans.
 - **Backend API:** `GET /api/plans` (public active plans & admin all plans), `POST/PUT /api/plans`, `PATCH /api/plans/{planCode}/status` with `BigDecimal` validation (`Persistable<String>` for assigned `plan_code` PK, string-serialized `BigDecimal` DTOs).
 - **Frontend UI:** Admin Plan Management table, create/edit modal/form, and Active/Inactive toggle (recommended to extract shared `FormField` / `AlertBanner` / accessible `ConfirmModal` primitives — see [Phase 0–2 Deep Review Backlog](2026-12-15-phase-0-2-deep-review-backlog.md)).

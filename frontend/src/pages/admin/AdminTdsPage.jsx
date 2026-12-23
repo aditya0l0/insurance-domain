@@ -1,35 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createTdsSlab,
   deleteTdsSlab,
   listTdsSlabs,
   updateTdsSlab,
 } from '../../api/masterDataApi';
+import AlertBanner from '../../components/ui/AlertBanner';
+import ConfirmModal from '../../components/ui/ConfirmModal';
+import FormField from '../../components/ui/FormField';
+import {
+  compareDecimalStrings,
+  formatCurrencyInr,
+  formatPercentString,
+  isValidDecimal,
+  normalizeDecimalString,
+} from '../../utils/decimal';
+import { getLocalIsoDate } from '../../utils/localDate';
 
-const EMPTY_FORM = {
-  tdsId: '',
-  tdsLimit: '',
-  tdsPercent: '',
-  transDate: new Date().toISOString().slice(0, 10),
-  description: '',
-};
-
-const TWO_DECIMAL_PATTERN = /^\d+(\.\d{1,2})?$/;
-
-function formatDecimalTwo(value) {
-  if (value === null || value === undefined || value === '') return '0.00';
-  const num = Number(value);
-  if (Number.isNaN(num)) return String(value);
-  return num.toFixed(2);
-}
-
-function formatCurrencyInr(value) {
-  const num = Number(value);
-  if (Number.isNaN(num)) return `₹${value}`;
-  return `₹${num.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+function createEmptyForm() {
+  return {
+    tdsId: '',
+    tdsLimit: '',
+    tdsPercent: '',
+    transDate: getLocalIsoDate(),
+    description: '',
+  };
 }
 
 function validateTdsForm(form, isEditing) {
@@ -46,18 +41,18 @@ function validateTdsForm(form, isEditing) {
   const limitStr = String(form.tdsLimit).trim();
   if (!limitStr) {
     errors.tdsLimit = 'TDS limit is required.';
-  } else if (!TWO_DECIMAL_PATTERN.test(limitStr)) {
+  } else if (!isValidDecimal(limitStr, { maxIntegerDigits: 8, maxFractionDigits: 2 })) {
     errors.tdsLimit = 'TDS limit must be a non-negative amount with at most 2 decimal places.';
-  } else if (Number(limitStr) > 99999999.99) {
+  } else if (compareDecimalStrings(limitStr, '99999999.99') > 0) {
     errors.tdsLimit = 'TDS limit cannot exceed 99,999,999.99.';
   }
 
   const percentStr = String(form.tdsPercent).trim();
   if (!percentStr) {
     errors.tdsPercent = 'TDS percent is required.';
-  } else if (!TWO_DECIMAL_PATTERN.test(percentStr)) {
+  } else if (!isValidDecimal(percentStr, { maxIntegerDigits: 2, maxFractionDigits: 2 })) {
     errors.tdsPercent = 'TDS percent must be between 0.00 and 99.99 with at most 2 decimal places.';
-  } else if (Number(percentStr) < 0 || Number(percentStr) > 99.99) {
+  } else if (compareDecimalStrings(percentStr, '99.99') > 0) {
     errors.tdsPercent = 'TDS percent must be between 0.00 and 99.99.';
   }
 
@@ -82,7 +77,7 @@ export default function AdminTdsPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingTdsId, setEditingTdsId] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => createEmptyForm());
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -90,26 +85,49 @@ export default function AdminTdsPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  const abortRef = useRef(null);
+  const seqRef = useRef(0);
+
   const loadSlabs = useCallback(async () => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const seq = ++seqRef.current;
+
     setLoading(true);
     setPageError('');
     try {
-      const data = await listTdsSlabs();
-      setSlabs(Array.isArray(data) ? data : []);
+      const data = await listTdsSlabs({ signal: controller.signal });
+      if (seq === seqRef.current) {
+        setSlabs(Array.isArray(data) ? data : []);
+      }
     } catch (err) {
-      setPageError(err?.message || 'Unable to load TDS slabs.');
+      if (err?.isCanceled) return;
+      if (seq === seqRef.current) {
+        setPageError(err?.message || 'Unable to load TDS slabs.');
+      }
     } finally {
-      setLoading(false);
+      if (seq === seqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     loadSlabs();
+    return () => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+    };
   }, [loadSlabs]);
 
   function openCreateForm() {
+    setConfirmDeleteId(null);
     setEditingTdsId(null);
-    setForm(EMPTY_FORM);
+    setForm(createEmptyForm());
     setFieldErrors({});
     setFormError('');
     setSuccessMessage('');
@@ -117,11 +135,12 @@ export default function AdminTdsPage() {
   }
 
   function openEditForm(slab) {
+    setConfirmDeleteId(null);
     setEditingTdsId(slab.tdsId);
     setForm({
       tdsId: slab.tdsId,
-      tdsLimit: formatDecimalTwo(slab.tdsLimit),
-      tdsPercent: formatDecimalTwo(slab.tdsPercent),
+      tdsLimit: normalizeDecimalString(slab.tdsLimit, 2) || '',
+      tdsPercent: normalizeDecimalString(slab.tdsPercent, 2) || '',
       transDate: slab.transDate || '',
       description: slab.description || '',
     });
@@ -132,10 +151,19 @@ export default function AdminTdsPage() {
   }
 
   function closeForm() {
+    if (saving) return;
     setFormOpen(false);
     setEditingTdsId(null);
     setFieldErrors({});
     setFormError('');
+  }
+
+  function openDeleteModal(tdsId) {
+    setFormOpen(false);
+    setEditingTdsId(null);
+    setPageError('');
+    setSuccessMessage('');
+    setConfirmDeleteId(tdsId);
   }
 
   function handleFieldChange(field, value) {
@@ -150,6 +178,7 @@ export default function AdminTdsPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (saving) return;
     setFormError('');
     setSuccessMessage('');
 
@@ -163,8 +192,8 @@ export default function AdminTdsPage() {
     setSaving(true);
     try {
       const payload = {
-        tdsLimit: Number(form.tdsLimit).toFixed(2),
-        tdsPercent: Number(form.tdsPercent).toFixed(2),
+        tdsLimit: normalizeDecimalString(form.tdsLimit, 2),
+        tdsPercent: normalizeDecimalString(form.tdsPercent, 2),
         transDate: form.transDate,
         description: form.description.trim(),
       };
@@ -180,7 +209,10 @@ export default function AdminTdsPage() {
         setSuccessMessage(`TDS slab ${created.tdsId} created successfully.`);
       }
 
-      closeForm();
+      setFormOpen(false);
+      setEditingTdsId(null);
+      setFieldErrors({});
+      setFormError('');
       await loadSlabs();
     } catch (err) {
       if (err?.fieldErrors) {
@@ -193,7 +225,7 @@ export default function AdminTdsPage() {
   }
 
   async function handleConfirmDelete() {
-    if (!confirmDeleteId) return;
+    if (!confirmDeleteId || deleting) return;
     setDeleting(true);
     setPageError('');
     setSuccessMessage('');
@@ -229,23 +261,8 @@ export default function AdminTdsPage() {
           </button>
         </div>
 
-        {successMessage && (
-          <div
-            role="status"
-            className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-          >
-            {successMessage}
-          </div>
-        )}
-
-        {pageError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-          >
-            {pageError}
-          </div>
-        )}
+        <AlertBanner variant="success" message={successMessage} className="mt-4" />
+        <AlertBanner variant="error" message={pageError} className="mt-4" />
       </section>
 
       {formOpen && (
@@ -257,28 +274,18 @@ export default function AdminTdsPage() {
             <button
               type="button"
               onClick={closeForm}
-              className="text-sm font-medium text-slate-500 hover:text-slate-700"
+              disabled={saving}
+              className="text-sm font-medium text-slate-500 hover:text-slate-700 disabled:opacity-50"
             >
               Cancel
             </button>
           </div>
 
-          {formError && (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-            >
-              {formError}
-            </div>
-          )}
+          <AlertBanner variant="error" message={formError} className="mb-4" />
 
           <form onSubmit={handleSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="tdsId" className="block text-sm font-medium text-slate-700">
-                TDS ID
-              </label>
+            <FormField id="tdsId" label="TDS ID" required error={fieldErrors.tdsId}>
               <input
-                id="tdsId"
                 type="text"
                 value={form.tdsId}
                 disabled={Boolean(editingTdsId)}
@@ -287,33 +294,19 @@ export default function AdminTdsPage() {
                 maxLength={15}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase disabled:bg-slate-100 disabled:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.tdsId && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.tdsId}</p>
-              )}
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="transDate" className="block text-sm font-medium text-slate-700">
-                Effective Date
-              </label>
+            <FormField id="transDate" label="Effective Date" required error={fieldErrors.transDate}>
               <input
-                id="transDate"
                 type="date"
                 value={form.transDate}
                 onChange={(e) => handleFieldChange('transDate', e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.transDate && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.transDate}</p>
-              )}
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="tdsLimit" className="block text-sm font-medium text-slate-700">
-                TDS Limit (INR)
-              </label>
+            <FormField id="tdsLimit" label="TDS Limit (INR)" required error={fieldErrors.tdsLimit}>
               <input
-                id="tdsLimit"
                 type="text"
                 inputMode="decimal"
                 value={form.tdsLimit}
@@ -321,17 +314,15 @@ export default function AdminTdsPage() {
                 placeholder="e.g. 15000.00"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.tdsLimit && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.tdsLimit}</p>
-              )}
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="tdsPercent" className="block text-sm font-medium text-slate-700">
-                TDS Percent (%)
-              </label>
+            <FormField
+              id="tdsPercent"
+              label="TDS Percent (%)"
+              required
+              error={fieldErrors.tdsPercent}
+            >
               <input
-                id="tdsPercent"
                 type="text"
                 inputMode="decimal"
                 value={form.tdsPercent}
@@ -339,17 +330,16 @@ export default function AdminTdsPage() {
                 placeholder="e.g. 5.00"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.tdsPercent && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.tdsPercent}</p>
-              )}
-            </div>
+            </FormField>
 
-            <div className="sm:col-span-2">
-              <label htmlFor="description" className="block text-sm font-medium text-slate-700">
-                Description
-              </label>
+            <FormField
+              id="description"
+              label="Description"
+              required
+              error={fieldErrors.description}
+              className="sm:col-span-2"
+            >
               <input
-                id="description"
                 type="text"
                 value={form.description}
                 onChange={(e) => handleFieldChange('description', e.target.value)}
@@ -357,16 +347,14 @@ export default function AdminTdsPage() {
                 maxLength={100}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.description && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.description}</p>
-              )}
-            </div>
+            </FormField>
 
             <div className="flex items-center justify-end gap-2 sm:col-span-2">
               <button
                 type="button"
                 onClick={closeForm}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                disabled={saving}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -382,62 +370,47 @@ export default function AdminTdsPage() {
         </section>
       )}
 
-      {confirmDeleteId && (
-        <section
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirm TDS slab deletion"
-          className="rounded-2xl border border-rose-200 bg-rose-50/70 p-5 shadow-sm"
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-rose-900">
-                Delete TDS Slab {confirmDeleteId}?
-              </h2>
-              <p className="mt-1 text-xs text-rose-700">
-                This permanently removes the TDS slab configuration from the system.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteId(null)}
-                disabled={deleting}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                disabled={deleting}
-                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
-              >
-                {deleting ? 'Deleting...' : 'Confirm Delete'}
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
+      <ConfirmModal
+        open={Boolean(confirmDeleteId)}
+        title={`Delete TDS Slab ${confirmDeleteId || ''}?`}
+        description="This permanently removes the TDS slab configuration from the system."
+        confirmLabel="Confirm Delete"
+        busyLabel="Deleting..."
+        busy={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDeleteId(null)}
+      />
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
             <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-4 py-3">TDS ID</th>
-                <th className="px-4 py-3">Threshold Limit</th>
-                <th className="px-4 py-3">Rate (%)</th>
-                <th className="px-4 py-3">Effective Date</th>
-                <th className="px-4 py-3">Description</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th scope="col" className="px-4 py-3">
+                  TDS ID
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Threshold Limit
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Rate (%)
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Effective Date
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Description
+                </th>
+                <th scope="col" className="px-4 py-3 text-right">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 bg-white">
               {loading ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-500">
-                    Loading TDS slabs...
+                    <span role="status">Loading TDS slabs...</span>
                   </td>
                 </tr>
               ) : slabs.length === 0 ? (
@@ -456,7 +429,7 @@ export default function AdminTdsPage() {
                       {formatCurrencyInr(slab.tdsLimit)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-sm font-semibold text-emerald-700">
-                      {formatDecimalTwo(slab.tdsPercent)}%
+                      {formatPercentString(slab.tdsPercent)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">
                       {slab.transDate}
@@ -467,17 +440,15 @@ export default function AdminTdsPage() {
                         <button
                           type="button"
                           onClick={() => openEditForm(slab)}
+                          aria-label={`Edit TDS slab ${slab.tdsId}`}
                           className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
                           Edit
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setPageError('');
-                            setSuccessMessage('');
-                            setConfirmDeleteId(slab.tdsId);
-                          }}
+                          onClick={() => openDeleteModal(slab.tdsId)}
+                          aria-label={`Delete TDS slab ${slab.tdsId}`}
                           className="rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
                         >
                           Delete

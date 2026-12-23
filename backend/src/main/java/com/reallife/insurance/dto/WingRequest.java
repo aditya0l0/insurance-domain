@@ -15,4 +15,8 @@ public record WingRequest(
         @Pattern(regexp = "^[A-Za-z0-9]+$", message = "Wing code must contain only letters and numbers")
         String wing
 ) {
+    public WingRequest {
+        branchCode = branchCode == null ? null : branchCode.trim();
+        wing = wing == null ? null : wing.trim();
+    }
 }

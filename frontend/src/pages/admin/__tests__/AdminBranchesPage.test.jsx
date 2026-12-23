@@ -57,15 +57,18 @@ describe('AdminBranchesPage', () => {
     expect(screen.getByText('Pune Regional Branch')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /\+ add branch/i }));
+    await user.type(screen.getByLabelText(/contact number/i), '-------');
     await user.click(screen.getByRole('button', { name: /create branch/i }));
 
     expect(screen.getByText(/branch code is required/i)).toBeInTheDocument();
     expect(screen.getByText(/branch name is required/i)).toBeInTheDocument();
+    expect(screen.getByText(/at least 7 digits/i)).toBeInTheDocument();
     expect(createBranch).not.toHaveBeenCalled();
 
     await user.type(screen.getByLabelText(/branch code/i), 'br002');
     await user.type(screen.getByLabelText(/branch name/i), 'Nagpur Branch');
     await user.type(screen.getByLabelText(/city/i), 'Nagpur');
+    await user.clear(screen.getByLabelText(/contact number/i));
     await user.type(screen.getByLabelText(/contact number/i), '07122554400');
     await user.type(screen.getByLabelText(/address/i), 'Civil Lines');
 
@@ -83,7 +86,32 @@ describe('AdminBranchesPage', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(/branch BR002 created/i);
   });
 
-  it('displays 409 conflict alert when deleting a branch that owns wings', async () => {
+  it('tracks appliedSearch separately from unsubmitted search input and supports search & clear', async () => {
+    const user = userEvent.setup();
+    render(<AdminBranchesPage />);
+    expect(await screen.findByText('HO001')).toBeInTheDocument();
+
+    const searchInput = screen.getByLabelText(/search branches/i);
+    await user.type(searchInput, 'Pune');
+    await user.click(screen.getByRole('button', { name: /^search$/i }));
+
+    await waitFor(() => {
+      expect(listBranches).toHaveBeenLastCalledWith(
+        'Pune',
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    });
+
+    await user.click(screen.getByRole('button', { name: /clear/i }));
+    await waitFor(() => {
+      expect(listBranches).toHaveBeenLastCalledWith(
+        '',
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    });
+  });
+
+  it('displays 409 conflict alert when deleting a branch that owns wings or plans', async () => {
     const user = userEvent.setup();
     deleteBranch.mockRejectedValue({
       status: 409,
@@ -93,8 +121,7 @@ describe('AdminBranchesPage', () => {
     render(<AdminBranchesPage />);
     expect(await screen.findByText('HO001')).toBeInTheDocument();
 
-    const deleteButtons = screen.getAllByRole('button', { name: /^delete$/i });
-    await user.click(deleteButtons[0]);
+    await user.click(screen.getByRole('button', { name: /delete branch HO001/i }));
 
     expect(screen.getByRole('dialog')).toHaveTextContent(/delete branch HO001/i);
     await user.click(screen.getByRole('button', { name: /confirm delete/i }));
@@ -104,7 +131,7 @@ describe('AdminBranchesPage', () => {
     );
   });
 
-  it('updates an existing branch', async () => {
+  it('updates an existing branch and surfaces load errors', async () => {
     const user = userEvent.setup();
     updateBranch.mockResolvedValue({
       ...SEEDED_BRANCHES[1],
@@ -114,8 +141,7 @@ describe('AdminBranchesPage', () => {
     render(<AdminBranchesPage />);
     expect(await screen.findByText('BR001')).toBeInTheDocument();
 
-    const editButtons = screen.getAllByRole('button', { name: /^edit$/i });
-    await user.click(editButtons[1]);
+    await user.click(screen.getByRole('button', { name: /edit branch BR001/i }));
 
     const nameInput = screen.getByLabelText(/branch name/i);
     await user.clear(nameInput);

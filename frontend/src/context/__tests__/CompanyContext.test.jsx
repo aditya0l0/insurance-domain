@@ -1,7 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { CompanyProvider, useCompany } from '../CompanyContext';
+import AuthContext from '../AuthContext';
 import PublicLayout from '../../layouts/PublicLayout';
+import PortalShellLayout from '../../layouts/PortalShellLayout';
 import { fetchCompanyInfo } from '../../api/companyApi';
 
 vi.mock('../../api/companyApi', () => ({
@@ -92,5 +95,49 @@ describe('CompanyContext', () => {
 
     expect(screen.getByTestId('probe-name')).toHaveTextContent('Real Life Creators India Limited');
     expect(screen.getByText('RL')).toBeInTheDocument();
+  });
+
+  it('propagates company branding into PortalShellLayout sidebar and footer', async () => {
+    fetchCompanyInfo.mockResolvedValue({
+      companyId: 1,
+      companyName: 'Apex Shield Assurance Ltd',
+      shortName: 'ASA',
+      tagline: 'Assurance First',
+      contactEmail: 'help@apexshield.in',
+      footerText: '© 2026 Apex Shield Assurance Ltd.',
+    });
+
+    const mockAuth = {
+      user: { username: 'admin', primaryRole: 'ROLE_ADMIN', roles: ['ROLE_ADMIN'] },
+      logout: vi.fn(),
+    };
+
+    render(
+      <AuthContext.Provider value={mockAuth}>
+        <CompanyProvider>
+          <MemoryRouter initialEntries={['/admin']}>
+            <Routes>
+              <Route
+                path="/admin"
+                element={
+                  <PortalShellLayout
+                    portalTitle="Admin Panel (MLM Blaster)"
+                    roleBadge="ROLE_ADMIN"
+                    basePath="/admin"
+                  />
+                }
+              >
+                <Route index element={<div>Dashboard Content</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </CompanyProvider>
+      </AuthContext.Provider>
+    );
+
+    expect(await screen.findByText('ASA')).toBeInTheDocument();
+    expect(screen.getByText('Apex Shield Assurance Ltd')).toBeInTheDocument();
+    expect(screen.getByText('© 2026 Apex Shield Assurance Ltd.')).toBeInTheDocument();
+    expect(screen.getByText(/help@apexshield\.in/i)).toBeInTheDocument();
   });
 });

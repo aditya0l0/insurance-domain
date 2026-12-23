@@ -18,6 +18,11 @@ const MASTER_DATA_LINKS = [
     description: 'Configure exact 2-decimal TDS threshold limits and rates.',
   },
   {
+    title: 'Insurance Plans',
+    to: '/admin/plans',
+    description: 'Configure RD, FD, MIS, and Endowment terms, rates, returns, and Active/Inactive lifecycle.',
+  },
+  {
     title: 'Company Profile',
     to: '/admin/company',
     description: 'Edit corporate name, monogram, contact metadata, and live branding.',
@@ -25,11 +30,6 @@ const MASTER_DATA_LINKS = [
 ];
 
 const ADMIN_MODULES = [
-  {
-    title: 'Insurance & Investment Plans',
-    phase: 'Phase 3',
-    description: 'Configure RD, FD, MIS, and DD plan terms, rates, and maturity calculators.',
-  },
   {
     title: 'Users, Roles & Audit Logs',
     phase: 'Phase 4',
@@ -46,8 +46,13 @@ const ADMIN_MODULES = [
     description: 'Record installment collections, print receipts, compute MLM commissions, and Confirm/Undo payouts.',
   },
   {
+    title: 'Ranks, Promotions & C.M.D. Awards',
+    phase: 'Phase 11',
+    description: 'Evaluate 60% RD promotion eligibility and configure data-driven rank/award slabs.',
+  },
+  {
     title: 'Management Reports & Exports',
-    phase: 'Phase 13',
+    phase: 'Phase 12',
     description: 'Run 16+ operational reports with PDF, Excel, and Word export capabilities.',
   },
 ];
@@ -61,7 +66,7 @@ export default function AdminDashboardPage() {
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
           Active Master Data Modules
         </h2>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           {MASTER_DATA_LINKS.map((item) => (
             <Link
               key={item.to}

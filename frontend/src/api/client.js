@@ -54,6 +54,22 @@ const apiClient = axios.create({
 });
 
 export function normalizeApiError(error) {
+  if (
+    axios.isCancel(error) ||
+    error?.code === 'ERR_CANCELED' ||
+    error?.name === 'CanceledError' ||
+    error?.name === 'AbortError'
+  ) {
+    return {
+      status: 0,
+      code: 'ERR_CANCELED',
+      isCanceled: true,
+      message: 'Request was canceled.',
+      fieldErrors: null,
+      data: null,
+    };
+  }
+
   if (error?.response) {
     const { status, data } = error.response;
     const message =
@@ -100,6 +116,9 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const normalized = normalizeApiError(error);
+    if (normalized.isCanceled) {
+      return Promise.reject(normalized);
+    }
     const requestUrl = error?.config?.url || '';
     if (normalized.status === 401 && !isPublicAuthPath(requestUrl) && unauthorizedHandler) {
       unauthorizedHandler(normalized);

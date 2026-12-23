@@ -14,6 +14,7 @@ import UserDashboardPage from '../pages/UserDashboardPage';
 import AdminBranchesPage from '../pages/admin/AdminBranchesPage';
 import AdminWingsPage from '../pages/admin/AdminWingsPage';
 import AdminTdsPage from '../pages/admin/AdminTdsPage';
+import AdminPlansPage from '../pages/admin/AdminPlansPage';
 import AdminCompanyPage from '../pages/admin/AdminCompanyPage';
 
 export function AppRoutes() {
@@ -32,6 +33,7 @@ export function AppRoutes() {
           <Route path="branches" element={<AdminBranchesPage />} />
           <Route path="wings" element={<AdminWingsPage />} />
           <Route path="tds" element={<AdminTdsPage />} />
+          <Route path="plans" element={<AdminPlansPage />} />
           <Route path="company" element={<AdminCompanyPage />} />
           <Route path="change-password" element={<ChangePasswordPage />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />

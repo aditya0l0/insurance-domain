@@ -7,7 +7,9 @@ import com.reallife.insurance.entity.BranchMaster;
 import com.reallife.insurance.exception.ResourceConflictException;
 import com.reallife.insurance.exception.ResourceNotFoundException;
 import com.reallife.insurance.repository.BranchMasterRepository;
+import com.reallife.insurance.repository.PlanMasterRepository;
 import com.reallife.insurance.repository.WingMasterRepository;
+import com.reallife.insurance.util.SearchQueryUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,18 +21,22 @@ public class BranchService {
 
     private final BranchMasterRepository branchMasterRepository;
     private final WingMasterRepository wingMasterRepository;
+    private final PlanMasterRepository planMasterRepository;
 
     public BranchService(
             BranchMasterRepository branchMasterRepository,
-            WingMasterRepository wingMasterRepository) {
+            WingMasterRepository wingMasterRepository,
+            PlanMasterRepository planMasterRepository) {
         this.branchMasterRepository = branchMasterRepository;
         this.wingMasterRepository = wingMasterRepository;
+        this.planMasterRepository = planMasterRepository;
     }
 
     @Transactional(readOnly = true)
     public List<BranchResponse> listBranches(String search) {
-        List<BranchMaster> branches = (search != null && !search.isBlank())
-                ? branchMasterRepository.searchByCodeNameOrCity(search.trim())
+        String escapedSearch = SearchQueryUtils.escapeLikePattern(search);
+        List<BranchMaster> branches = escapedSearch != null
+                ? branchMasterRepository.searchByCodeNameOrCity(escapedSearch)
                 : branchMasterRepository.findAllByOrderByBranchCodeAsc();
         return branches.stream().map(this::toResponse).toList();
     }
@@ -85,6 +91,11 @@ public class BranchService {
         if (wingMasterRepository.existsByBranchBranchCode(normalizedCode)) {
             throw new ResourceConflictException(
                     "Cannot delete branch '" + normalizedCode + "' because wings are assigned to it. Remove its wings first.");
+        }
+
+        if (planMasterRepository.existsByBranchBranchCode(normalizedCode)) {
+            throw new ResourceConflictException(
+                    "Cannot delete branch '" + normalizedCode + "' because plans are assigned to it. Remove or reassign its plans first.");
         }
 
         branchMasterRepository.delete(branch);

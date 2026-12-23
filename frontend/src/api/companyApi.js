@@ -1,7 +1,9 @@
 import apiClient from './client';
 
-export async function fetchCompanyInfo() {
-  const response = await apiClient.get('/company');
+export async function fetchCompanyInfo(options = {}) {
+  const response = await apiClient.get('/company', {
+    signal: options.signal,
+  });
   return response.data;
 }
 

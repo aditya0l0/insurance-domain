@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   clearStoredToken,
   getStoredToken,
@@ -35,12 +35,16 @@ export function defaultRouteForRole(roleOrUser) {
   return '/login';
 }
 
+function matchesRoutePrefix(pathname, prefix) {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
 export function isPathAllowedForUser(pathname, user) {
   if (!pathname || !user) return false;
   const roles = Array.isArray(user.roles) ? user.roles : [];
-  if (pathname.startsWith('/admin')) return roles.includes('ROLE_ADMIN');
-  if (pathname.startsWith('/agent')) return roles.includes('ROLE_AGENT');
-  if (pathname.startsWith('/user')) return roles.includes('ROLE_USER');
+  if (matchesRoutePrefix(pathname, '/admin')) return roles.includes('ROLE_ADMIN');
+  if (matchesRoutePrefix(pathname, '/agent')) return roles.includes('ROLE_AGENT');
+  if (matchesRoutePrefix(pathname, '/user')) return roles.includes('ROLE_USER');
   return false;
 }
 
@@ -48,13 +52,24 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => getStoredToken());
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(() => Boolean(getStoredToken()));
+  const sessionGenerationRef = useRef(0);
+  const hydrationAbortRef = useRef(null);
+
+  const abortHydration = useCallback(() => {
+    if (hydrationAbortRef.current) {
+      hydrationAbortRef.current.abort();
+      hydrationAbortRef.current = null;
+    }
+  }, []);
 
   const logout = useCallback(() => {
+    sessionGenerationRef.current += 1;
+    abortHydration();
     clearStoredToken();
     setToken(null);
     setUser(null);
     setIsLoading(false);
-  }, []);
+  }, [abortHydration]);
 
   useEffect(() => {
     return setUnauthorizedHandler(() => {
@@ -72,21 +87,29 @@ export function AuthProvider({ children }) {
         return;
       }
 
+      const generation = ++sessionGenerationRef.current;
+      const controller = new AbortController();
+      hydrationAbortRef.current = controller;
       setIsLoading(true);
+
       try {
-        const currentUser = await fetchCurrentUser();
-        if (!cancelled) {
+        const currentUser = await fetchCurrentUser({ signal: controller.signal });
+        if (!cancelled && generation === sessionGenerationRef.current) {
           setToken(stored);
           setUser(currentUser);
         }
-      } catch {
-        if (!cancelled) {
+      } catch (err) {
+        if (err?.isCanceled) return;
+        if (!cancelled && generation === sessionGenerationRef.current) {
           clearStoredToken();
           setToken(null);
           setUser(null);
         }
       } finally {
-        if (!cancelled) {
+        if (hydrationAbortRef.current === controller) {
+          hydrationAbortRef.current = null;
+        }
+        if (!cancelled && generation === sessionGenerationRef.current) {
           setIsLoading(false);
         }
       }
@@ -96,17 +119,24 @@ export function AuthProvider({ children }) {
 
     return () => {
       cancelled = true;
+      abortHydration();
     };
-  }, []);
+  }, [abortHydration]);
 
-  const login = useCallback(async (credentials) => {
-    const data = await loginRequest(credentials);
-    setStoredToken(data.token);
-    setToken(data.token);
-    setUser(data.user);
-    setIsLoading(false);
-    return data;
-  }, []);
+  const login = useCallback(
+    async (credentials) => {
+      sessionGenerationRef.current += 1;
+      abortHydration();
+      const data = await loginRequest(credentials);
+      sessionGenerationRef.current += 1;
+      setStoredToken(data.token);
+      setToken(data.token);
+      setUser(data.user);
+      setIsLoading(false);
+      return data;
+    },
+    [abortHydration]
+  );
 
   const hasRole = useCallback(
     (requiredRole) => {

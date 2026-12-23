@@ -1,19 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createBranch,
   deleteBranch,
   listBranches,
   updateBranch,
 } from '../../api/masterDataApi';
+import AlertBanner from '../../components/ui/AlertBanner';
+import ConfirmModal from '../../components/ui/ConfirmModal';
+import FormField from '../../components/ui/FormField';
+import { getLocalIsoDate } from '../../utils/localDate';
 
-const EMPTY_FORM = {
-  branchCode: '',
-  branchName: '',
-  enterDate: new Date().toISOString().slice(0, 10),
-  address: '',
-  city: '',
-  contact: '',
-};
+const PHONE_PATTERN = /^(?=(?:.*\d){7,})[0-9+\-()\s]{7,15}$/;
+
+function createEmptyForm() {
+  return {
+    branchCode: '',
+    branchName: '',
+    enterDate: getLocalIsoDate(),
+    address: '',
+    city: '',
+    contact: '',
+  };
+}
 
 function validateBranchForm(form, isEditing) {
   const errors = {};
@@ -46,22 +54,23 @@ function validateBranchForm(form, isEditing) {
   const contact = form.contact.trim();
   if (!contact) {
     errors.contact = 'Contact number is required.';
-  } else if (!/^[0-9+\-()\s]{7,15}$/.test(contact)) {
-    errors.contact = 'Contact must be 7 to 15 valid phone characters.';
+  } else if (!PHONE_PATTERN.test(contact)) {
+    errors.contact = 'Contact must be 7 to 15 valid phone characters with at least 7 digits.';
   }
   return errors;
 }
 
 export default function AdminBranchesPage() {
   const [branches, setBranches] = useState([]);
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingCode, setEditingCode] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => createEmptyForm());
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -69,36 +78,68 @@ export default function AdminBranchesPage() {
   const [confirmDeleteCode, setConfirmDeleteCode] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  const abortRef = useRef(null);
+  const requestSeqRef = useRef(0);
+
   const loadBranches = useCallback(async (searchTerm = '') => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const seq = ++requestSeqRef.current;
+
     setLoading(true);
     setPageError('');
     try {
-      const data = await listBranches(searchTerm);
-      setBranches(Array.isArray(data) ? data : []);
+      const data = await listBranches(searchTerm, { signal: controller.signal });
+      if (seq === requestSeqRef.current) {
+        setBranches(Array.isArray(data) ? data : []);
+      }
     } catch (err) {
-      setPageError(err?.message || 'Unable to load branches.');
+      if (err?.isCanceled) return;
+      if (seq === requestSeqRef.current) {
+        setPageError(err?.message || 'Unable to load branches.');
+      }
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    loadBranches('');
-  }, [loadBranches]);
+    loadBranches(appliedSearch);
+    return () => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+    };
+  }, [appliedSearch, loadBranches]);
 
   function handleSearchSubmit(event) {
     event.preventDefault();
-    loadBranches(search);
+    const nextSearch = searchInput.trim();
+    if (nextSearch === appliedSearch) {
+      loadBranches(nextSearch);
+    } else {
+      setAppliedSearch(nextSearch);
+    }
   }
 
   function handleClearSearch() {
-    setSearch('');
-    loadBranches('');
+    setSearchInput('');
+    if (appliedSearch === '') {
+      loadBranches('');
+    } else {
+      setAppliedSearch('');
+    }
   }
 
   function openCreateForm() {
+    setConfirmDeleteCode(null);
     setEditingCode(null);
-    setForm(EMPTY_FORM);
+    setForm(createEmptyForm());
     setFieldErrors({});
     setFormError('');
     setSuccessMessage('');
@@ -106,6 +147,7 @@ export default function AdminBranchesPage() {
   }
 
   function openEditForm(branch) {
+    setConfirmDeleteCode(null);
     setEditingCode(branch.branchCode);
     setForm({
       branchCode: branch.branchCode,
@@ -122,10 +164,19 @@ export default function AdminBranchesPage() {
   }
 
   function closeForm() {
+    if (saving) return;
     setFormOpen(false);
     setEditingCode(null);
     setFieldErrors({});
     setFormError('');
+  }
+
+  function openDeleteModal(branchCode) {
+    setFormOpen(false);
+    setEditingCode(null);
+    setPageError('');
+    setSuccessMessage('');
+    setConfirmDeleteCode(branchCode);
   }
 
   function handleFieldChange(field, value) {
@@ -140,6 +191,7 @@ export default function AdminBranchesPage() {
 
   async function handleFormSubmit(event) {
     event.preventDefault();
+    if (saving) return;
     setFormError('');
     setSuccessMessage('');
 
@@ -171,8 +223,11 @@ export default function AdminBranchesPage() {
         setSuccessMessage(`Branch ${created.branchCode} created successfully.`);
       }
 
-      closeForm();
-      await loadBranches(search);
+      setFormOpen(false);
+      setEditingCode(null);
+      setFieldErrors({});
+      setFormError('');
+      await loadBranches(appliedSearch);
     } catch (err) {
       if (err?.fieldErrors) {
         setFieldErrors(err.fieldErrors);
@@ -184,7 +239,7 @@ export default function AdminBranchesPage() {
   }
 
   async function handleConfirmDelete() {
-    if (!confirmDeleteCode) return;
+    if (!confirmDeleteCode || deleting) return;
     setDeleting(true);
     setPageError('');
     setSuccessMessage('');
@@ -192,7 +247,7 @@ export default function AdminBranchesPage() {
       await deleteBranch(confirmDeleteCode);
       setSuccessMessage(`Branch ${confirmDeleteCode} deleted successfully.`);
       setConfirmDeleteCode(null);
-      await loadBranches(search);
+      await loadBranches(appliedSearch);
     } catch (err) {
       setPageError(err?.message || 'Unable to delete branch.');
       setConfirmDeleteCode(null);
@@ -227,9 +282,10 @@ export default function AdminBranchesPage() {
           <input
             id="branch-search"
             type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by code, branch name, or city..."
+            maxLength={60}
             className="w-full max-w-sm rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
           />
           <button
@@ -238,7 +294,7 @@ export default function AdminBranchesPage() {
           >
             Search
           </button>
-          {search && (
+          {(searchInput || appliedSearch) && (
             <button
               type="button"
               onClick={handleClearSearch}
@@ -249,23 +305,8 @@ export default function AdminBranchesPage() {
           )}
         </form>
 
-        {successMessage && (
-          <div
-            role="status"
-            className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-          >
-            {successMessage}
-          </div>
-        )}
-
-        {pageError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-          >
-            {pageError}
-          </div>
-        )}
+        <AlertBanner variant="success" message={successMessage} className="mt-4" />
+        <AlertBanner variant="error" message={pageError} className="mt-4" />
       </section>
 
       {formOpen && (
@@ -277,28 +318,18 @@ export default function AdminBranchesPage() {
             <button
               type="button"
               onClick={closeForm}
-              className="text-sm font-medium text-slate-500 hover:text-slate-700"
+              disabled={saving}
+              className="text-sm font-medium text-slate-500 hover:text-slate-700 disabled:opacity-50"
             >
               Cancel
             </button>
           </div>
 
-          {formError && (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-            >
-              {formError}
-            </div>
-          )}
+          <AlertBanner variant="error" message={formError} className="mb-4" />
 
           <form onSubmit={handleFormSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="branchCode" className="block text-sm font-medium text-slate-700">
-                Branch Code
-              </label>
+            <FormField id="branchCode" label="Branch Code" required error={fieldErrors.branchCode}>
               <input
-                id="branchCode"
                 type="text"
                 value={form.branchCode}
                 disabled={Boolean(editingCode)}
@@ -307,17 +338,10 @@ export default function AdminBranchesPage() {
                 maxLength={10}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase disabled:bg-slate-100 disabled:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.branchCode && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.branchCode}</p>
-              )}
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="branchName" className="block text-sm font-medium text-slate-700">
-                Branch Name
-              </label>
+            <FormField id="branchName" label="Branch Name" required error={fieldErrors.branchName}>
               <input
-                id="branchName"
                 type="text"
                 value={form.branchName}
                 onChange={(e) => handleFieldChange('branchName', e.target.value)}
@@ -325,17 +349,10 @@ export default function AdminBranchesPage() {
                 maxLength={60}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.branchName && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.branchName}</p>
-              )}
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="city" className="block text-sm font-medium text-slate-700">
-                City
-              </label>
+            <FormField id="city" label="City" required error={fieldErrors.city}>
               <input
-                id="city"
                 type="text"
                 value={form.city}
                 onChange={(e) => handleFieldChange('city', e.target.value)}
@@ -343,15 +360,10 @@ export default function AdminBranchesPage() {
                 maxLength={40}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.city && <p className="mt-1 text-xs text-rose-600">{fieldErrors.city}</p>}
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="contact" className="block text-sm font-medium text-slate-700">
-                Contact Number
-              </label>
+            <FormField id="contact" label="Contact Number" required error={fieldErrors.contact}>
               <input
-                id="contact"
                 type="text"
                 value={form.contact}
                 onChange={(e) => handleFieldChange('contact', e.target.value)}
@@ -359,33 +371,25 @@ export default function AdminBranchesPage() {
                 maxLength={15}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.contact && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.contact}</p>
-              )}
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="enterDate" className="block text-sm font-medium text-slate-700">
-                Opening Date
-              </label>
+            <FormField id="enterDate" label="Opening Date" required error={fieldErrors.enterDate}>
               <input
-                id="enterDate"
                 type="date"
                 value={form.enterDate}
                 onChange={(e) => handleFieldChange('enterDate', e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.enterDate && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.enterDate}</p>
-              )}
-            </div>
+            </FormField>
 
-            <div className="sm:col-span-2">
-              <label htmlFor="address" className="block text-sm font-medium text-slate-700">
-                Address
-              </label>
+            <FormField
+              id="address"
+              label="Address"
+              required
+              error={fieldErrors.address}
+              className="sm:col-span-2"
+            >
               <input
-                id="address"
                 type="text"
                 value={form.address}
                 onChange={(e) => handleFieldChange('address', e.target.value)}
@@ -393,16 +397,14 @@ export default function AdminBranchesPage() {
                 maxLength={150}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
               />
-              {fieldErrors.address && (
-                <p className="mt-1 text-xs text-rose-600">{fieldErrors.address}</p>
-              )}
-            </div>
+            </FormField>
 
             <div className="flex items-center justify-end gap-2 sm:col-span-2">
               <button
                 type="button"
                 onClick={closeForm}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                disabled={saving}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -418,63 +420,50 @@ export default function AdminBranchesPage() {
         </section>
       )}
 
-      {confirmDeleteCode && (
-        <section
-          role="dialog"
-          aria-modal="true"
-          aria-label="Confirm branch deletion"
-          className="rounded-2xl border border-rose-200 bg-rose-50/70 p-5 shadow-sm"
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-rose-900">
-                Delete Branch {confirmDeleteCode}?
-              </h2>
-              <p className="mt-1 text-xs text-rose-700">
-                Branches that still have wings assigned cannot be deleted until their wings are removed.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteCode(null)}
-                disabled={deleting}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                disabled={deleting}
-                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
-              >
-                {deleting ? 'Deleting...' : 'Confirm Delete'}
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
+      <ConfirmModal
+        open={Boolean(confirmDeleteCode)}
+        title={`Delete Branch ${confirmDeleteCode || ''}?`}
+        description="Branches that still have wings or insurance plans assigned cannot be deleted until those dependent records are removed or reassigned."
+        confirmLabel="Confirm Delete"
+        busyLabel="Deleting..."
+        busy={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDeleteCode(null)}
+      />
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
             <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-4 py-3">Code</th>
-                <th className="px-4 py-3">Branch Name</th>
-                <th className="px-4 py-3">City</th>
-                <th className="px-4 py-3">Contact</th>
-                <th className="px-4 py-3">Opening Date</th>
-                <th className="px-4 py-3">Address</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th scope="col" className="px-4 py-3">
+                  Code
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Branch Name
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  City
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Contact
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Opening Date
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Address
+                </th>
+                <th scope="col" className="px-4 py-3 text-right">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 bg-white">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-500">
-                    Loading branches...
+                    <span role="status">Loading branches...</span>
                   </td>
                 </tr>
               ) : branches.length === 0 ? (
@@ -503,17 +492,15 @@ export default function AdminBranchesPage() {
                         <button
                           type="button"
                           onClick={() => openEditForm(branch)}
+                          aria-label={`Edit branch ${branch.branchCode}`}
                           className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
                           Edit
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setPageError('');
-                            setSuccessMessage('');
-                            setConfirmDeleteCode(branch.branchCode);
-                          }}
+                          onClick={() => openDeleteModal(branch.branchCode)}
+                          aria-label={`Delete branch ${branch.branchCode}`}
                           className="rounded-md border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
                         >
                           Delete

@@ -87,9 +87,22 @@ Flyway migration `V2__core_auth_tables.sql` provisions `security_question`, `use
 | `PUT` | `/api/admin/company` | `ROLE_ADMIN` | Updates singleton corporate identity & branding live |
 | `GET/POST/PUT/DELETE` | `/api/admin/branches` | `ROLE_ADMIN` | Searchable Branch Master CRUD with FK-safe `409` delete guard |
 | `GET/POST/PUT/DELETE` | `/api/admin/wings` | `ROLE_ADMIN` | Branch-scoped Wing Master CRUD (`UNIQUE(branch_code, wing)`) |
-| `GET/POST/PUT/DELETE` | `/api/admin/tds` | `ROLE_ADMIN` | TDS Slab Master CRUD with `BigDecimal` scale-2 precision |
+| `GET/POST/PUT/DELETE` | `/api/admin/tds` | `ROLE_ADMIN` | TDS Slab Master CRUD with string-serialized `BigDecimal` scale-2 precision |
 
-Admin UI routes: `/admin/branches`, `/admin/wings`, `/admin/tds`, `/admin/company`.
+### Phase 3 Insurance & Investment Plan Management Endpoints
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/plans` | Public | Lists `Active` plans ordered by `planCode` (optional `branchCode`, `planType`, `search` filters) |
+| `GET` | `/api/plans/{planCode}` | Public | Fetches a single `Active` plan (`404` if missing or `Inactive`) |
+| `GET` | `/api/admin/plans` | `ROLE_ADMIN` | Lists all plans (`Active` & `Inactive`) with `branchCode`, `planType`, `status`, `search` filters |
+| `GET` | `/api/admin/plans/{planCode}` | `ROLE_ADMIN` | Fetches any plan regardless of status |
+| `POST` | `/api/admin/plans` | `ROLE_ADMIN` | Creates a new plan (`RD`/`FD`/`MIS`/`ENDOWMENT`) capturing `createdBy` from JWT |
+| `PUT` | `/api/admin/plans/{planCode}` | `ROLE_ADMIN` | Updates mutable plan fields (preserving `planCode` and `createdBy`) |
+| `PATCH` | `/api/admin/plans/{planCode}/status` | `ROLE_ADMIN` | Toggles plan visibility between `Active` and `Inactive` |
+| `DELETE` | `/api/admin/plans/{planCode}` | `ROLE_ADMIN` | FK-safe delete for unreferenced plans (`409 Conflict` if referenced) |
+
+Admin UI routes: `/admin/branches`, `/admin/wings`, `/admin/tds`, `/admin/plans`, `/admin/company`.
 
 > **JWT Configuration:** Set `APP_JWT_SECRET` (at least 256 bits / 32 bytes) and `APP_JWT_EXPIRATION_MS` (default `86400000` / 24h) via `.env` or environment variables. See `.env.example`.
 
@@ -105,7 +118,7 @@ cd backend
 ```powershell
 cd frontend
 npm run lint
-npm test -- --run
+npm test
 npm run build
 ```
 
